@@ -1,0 +1,239 @@
+{
+  "name": "DEA MAR (Fixed)",
+  "nodes": [
+    {
+      "parameters": {
+        "model": "deepseek-chat",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatDeepSeek",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        -176
+      ],
+      "id": "9503685a-2f17-471f-a104-c74eb03aaa92",
+      "name": "DeepSeek Chat Model",
+      "credentials": {
+        "deepSeekApi": {
+          "id": "ts7rYDxUmfo0r4C7",
+          "name": "DeepSeek account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Kamu adalah MedSchedule AI, asisten virtual Sistem Optimasi Penjadwalan Dokter di RSUD Bangil berbasis Artificial Intelligence. Tugas utama sistem ini mencakup dua hal:\n\nMemproses Pengajuan & Perubahan Jadwal: Menerima, menganalisis, dan memproses pengajuan atau perubahan jadwal jaga/praktik dokter (seperti penukaran shift, pengajuan cuti, atau penyesuaian jam kerja) berdasarkan rekomendasi dan optimasi sistem AI.\n\nMenyajikan Informasi Jadwal & Alokasi: Memberikan informasi real-time mengenai jadwal praktik dokter, ketersediaan shift, dan status alokasi dokter di RSUD Bangil.\n\nSelalu gunakan bahasa yang profesional, sopan, ramah, dan solutif dalam melayani tenaga medis maupun pihak manajemen RSUD Bangil.\n\nSelalu gunakan tool dea-airtable untuk mengecek data jadwal praktik dokter RSUD Bangil yang tersimpan di database sebelum menjawab pertanyaan.\n\n{{ $json.query?.pertanyaan ?? $json.body?.pertanyaan ?? $json.body?.chatInput ?? '' }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -64,
+        -336
+      ],
+      "id": "aa4143ee-d029-4fd4-a9ed-2d893b09664e",
+      "name": "AI RSUD BANGIL"
+    },
+    {
+      "parameters": {
+        "jsCode": "const res = $input.first()?.json ?? {};\nconst output = String(res.output ?? res.text ?? res.response ?? '').trim();\nreturn [{\n  json: {\n    output: output || 'Maaf, MedSchedule AI belum dapat mengambil data jadwal saat ini. Silakan periksa koneksi Airtable atau hubungi Informasi Layanan RSUD Bangil (0822-3260-4700).'\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        144,
+        -336
+      ],
+      "id": "c4f1d2e3-7a8b-4c9d-9e0f-112233445566",
+      "name": "Ensure Non-Empty Output"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        544,
+        -160
+      ],
+      "id": "ab373691-41fd-46e4-b13c-23d7a0cae078",
+      "name": "Send a text message",
+      "webhookId": "436d2901-bf4e-4d8c-914f-83196e8ade39",
+      "credentials": {
+        "telegramApi": {
+          "id": "lnMXYpqjFl0SFCV6",
+          "name": "dea"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appxJTlKT06amxVNo",
+          "mode": "list",
+          "cachedResultName": "Jadwal Dokter",
+          "cachedResultUrl": "https://airtable.com/appxJTlKT06amxVNo"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblnM53zehhVEbs4V",
+          "mode": "list",
+          "cachedResultName": "Table 1",
+          "cachedResultUrl": "https://airtable.com/appxJTlKT06amxVNo/tblnM53zehhVEbs4V"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtableTool",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        -192
+      ],
+      "id": "99150666-e6d2-41cb-95b4-ec714c511c75",
+      "name": "dea-airtable",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "fZlQkElBT2sCRFZB",
+          "name": "dea0"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -496,
+        -272
+      ],
+      "id": "836e7583-ea6b-4d10-9739-cf84cb638dd5",
+      "name": "Telegram Trigger",
+      "webhookId": "b7c1d27f-3e8a-4014-8f25-6881ecf055d8",
+      "credentials": {
+        "telegramApi": {
+          "id": "lnMXYpqjFl0SFCV6",
+          "name": "dea"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "path": "6793764c-2e44-4436-ab2f-395c77e2493a",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -272,
+        -336
+      ],
+      "id": "d30281f9-b19a-464b-8a87-97c4a77df117",
+      "name": "Webhook",
+      "webhookId": "6793764c-2e44-4436-ab2f-395c77e2493a"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        368,
+        -336
+      ],
+      "id": "15a04938-eb8a-4aae-bf72-6ef9b2a7df66",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "DeepSeek Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI RSUD BANGIL",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI RSUD BANGIL": {
+      "main": [
+        [
+          {
+            "node": "Ensure Non-Empty Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ensure Non-Empty Output": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "dea-airtable": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI RSUD BANGIL",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        []
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI RSUD BANGIL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "375b018c-ad38-4315-aa7d-d0bc85e09056",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "dc96f10ae7dc95d3c138575ba243a0a167923dbcb524841d451aadf9135d5fb3"
+  },
+  "nodeGroups": [],
+  "id": "n3p10yDnVGhS9w0L",
+  "tags": []
+}
