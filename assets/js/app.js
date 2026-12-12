@@ -491,14 +491,17 @@ class RSUDPortalApp {
       const card = document.createElement('article');
       card.className = 'med-card doctor-card';
       card.innerHTML = `
-        <div>
-          <span class="med-badge doctor-card__clinic">${escapeHtml(item.clinic)}</span>
-          <h3 class="doctor-card__name" style="margin-top: 10px;">${escapeHtml(item.doctor)}</h3>
+        <div class="doctor-card__header">
+          <img class="doctor-card__avatar" src="${escapeHtml(item.photo)}" alt="Foto ${escapeHtml(item.doctor)}" loading="lazy" />
+          <div class="doctor-card__info">
+            <span class="med-badge doctor-card__clinic">${escapeHtml(item.clinic)}</span>
+            <h3 class="doctor-card__name">${escapeHtml(item.doctor)}</h3>
+          </div>
         </div>
         <div class="doctor-card__meta">
           <span class="doctor-card__hours">${escapeHtml(item.hours)}</span>
           <div class="doctor-card__actions">
-            <button type="button" class="btn btn--ghost doctor-card__photo" title="Lihat foto dokter &amp; poster resmi">Foto</button>
+            <button type="button" class="btn btn--ghost doctor-card__photo" title="Lihat poster resmi RSUD Bangil">Poster</button>
             <button type="button" class="btn btn--primary doctor-card__ask">Tanya AI</button>
           </div>
         </div>

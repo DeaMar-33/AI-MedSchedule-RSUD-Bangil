@@ -476,14 +476,39 @@ body {
   gap: 12px;
 }
 
+.doctor-card__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.doctor-card__avatar {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--med-primary-soft);
+  background-color: var(--med-bg);
+  flex-shrink: 0;
+}
+
+.doctor-card__info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
 .doctor-card__clinic {
   align-self: flex-start;
 }
 
 .doctor-card__name {
   margin: 0;
-  font-size: 0.96rem;
+  font-size: 0.94rem;
   font-weight: 700;
+  line-height: 1.35;
   color: var(--med-text);
 }
 
