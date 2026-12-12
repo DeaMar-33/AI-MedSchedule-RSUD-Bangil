@@ -18,9 +18,6 @@ export const APP_CONFIG = {
 
   defaults: {
     theme: 'light', // 'light' | 'dark'
-    mode: 'openrouter', // 'openrouter' (Utama Standalone) | 'n8n' | 'auto'
-    n8nMethod: 'GET',
-    n8nWebhookUrl: 'https://n8n.yadikazone.my.id/webhook/6793764c-2e44-4436-ab2f-395c77e2493a',
     openRouterEndpoint: 'https://openrouter.ai/api/v1/chat/completions',
     openRouterModel: 'deepseek/deepseek-chat-v3-0324:free',
     openRouterApiKey: '',

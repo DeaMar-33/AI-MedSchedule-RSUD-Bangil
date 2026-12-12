@@ -194,7 +194,7 @@ function renderMarkdown(markdownText) {
 }
 
 /**
- * Modul Klien AI (n8n Webhook GET/POST & OpenRouter Fallback)
+ * Modul Klien AI (OpenRouter)
  */
 const AIClient = {
   async fetchWithTimeout(url, options, timeoutMs) {
@@ -207,88 +207,11 @@ const AIClient = {
     }
   },
 
-  buildN8nGetUrl(baseUrl, pertanyaan, sessionId) {
-    const url = new URL(baseUrl);
-    url.searchParams.set('pertanyaan', pertanyaan);
-    url.searchParams.set('sessionId', sessionId);
-    return url.toString();
-  },
-
-  async sendToN8n(pertanyaan, sessionId, settings) {
-    const baseUrl = (settings.n8nWebhookUrl || '').trim();
-    if (!baseUrl) {
-      throw new Error('URL Webhook n8n belum dikonfigurasi di Pengaturan.');
-    }
-
-    const method = (settings.n8nMethod || 'GET').toUpperCase();
-    let requestUrl = baseUrl;
-    let fetchOptions;
-
-    if (method === 'GET') {
-      try {
-        requestUrl = this.buildN8nGetUrl(baseUrl, pertanyaan, sessionId);
-      } catch {
-        throw new Error('Format URL Webhook n8n tidak valid.');
-      }
-      fetchOptions = { method: 'GET' };
-    } else {
-      fetchOptions = {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chatInput: pertanyaan, pertanyaan, sessionId }),
-      };
-    }
-
-    let response;
-    try {
-      response = await this.fetchWithTimeout(requestUrl, fetchOptions, settings.requestTimeoutMs);
-    } catch (err) {
-      if (err?.name === 'AbortError') {
-        throw new Error(
-          `Koneksi ke Webhook n8n timeout setelah ${Math.round(settings.requestTimeoutMs / 1000)} detik.`
-        );
-      }
-      throw new Error(
-        'Gagal menghubungi server n8n (kemungkinan server n8n offline, URL Webhook salah, atau diblokir CORS browser).'
-      );
-    }
-
-    if (!response.ok) {
-      if (response.status === 404) {
-        throw new Error('Webhook n8n mengembalikan HTTP 404 (pastikan workflow sudah di-Publish/Active dan URL benar).');
-      }
-      throw new Error(`Webhook n8n merespons status HTTP ${response.status}.`);
-    }
-
-    const rawText = await response.text();
-    if (!rawText) {
-      throw new Error('Webhook n8n mengembalikan body respons kosong.');
-    }
-
-    let data;
-    try {
-      data = JSON.parse(rawText);
-    } catch {
-      return { output: rawText, provider: 'n8n' };
-    }
-
-    const payload = Array.isArray(data) ? data[0] : data;
-    const output = String(payload?.output ?? payload?.text ?? payload?.message ?? '').trim();
-
-    if (!output) {
-      throw new Error(
-        'Workflow n8n mengembalikan { "output": "" } kosong. Periksa node DeepSeek Chat Model (gunakan deepseek-chat) atau Airtable pada workflow n8n.'
-      );
-    }
-
-    return { output, provider: 'n8n' };
-  },
-
   async sendToOpenRouter(pertanyaan, history, settings) {
     const apiKey = (settings.openRouterApiKey || '').trim();
     if (!apiKey) {
       throw new Error(
-        'OpenRouter API Key belum diisi. Silakan masukkan API Key di menu Pengaturan untuk menggunakan mode standalone.'
+        'OpenRouter API Key belum diisi. Silakan klik tombol Pengaturan dan masukkan API Key Anda.'
       );
     }
 
@@ -308,28 +231,38 @@ const AIClient = {
         content: msg.content,
       }));
 
-    const response = await this.fetchWithTimeout(
-      settings.openRouterEndpoint,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-          'HTTP-Referer': window.location.origin,
-          'X-Title': APP_CONFIG.appName,
+    let response;
+    try {
+      response = await this.fetchWithTimeout(
+        settings.openRouterEndpoint,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+            'HTTP-Referer': window.location.origin,
+            'X-Title': APP_CONFIG.appName,
+          },
+          body: JSON.stringify({
+            model: settings.openRouterModel || APP_CONFIG.defaults.openRouterModel,
+            messages: [
+              { role: 'system', content: APP_CONFIG.openRouterSystemPrompt },
+              ...recentMessages,
+              { role: 'user', content: pertanyaan },
+            ],
+            temperature: 0.3,
+          }),
         },
-        body: JSON.stringify({
-          model: settings.openRouterModel || APP_CONFIG.defaults.openRouterModel,
-          messages: [
-            { role: 'system', content: APP_CONFIG.openRouterSystemPrompt },
-            ...recentMessages,
-            { role: 'user', content: pertanyaan },
-          ],
-          temperature: 0.3,
-        }),
-      },
-      settings.requestTimeoutMs
-    );
+        settings.requestTimeoutMs
+      );
+    } catch (err) {
+      if (err?.name === 'AbortError') {
+        throw new Error(
+          `Permintaan ke OpenRouter timeout setelah ${Math.round(settings.requestTimeoutMs / 1000)} detik.`
+        );
+      }
+      throw new Error('Gagal terhubung ke OpenRouter API. Periksa koneksi internet Anda.');
+    }
 
     if (!response.ok) {
       const errBody = await response.text().catch(() => '');
@@ -344,34 +277,6 @@ const AIClient = {
     }
 
     return { output, provider: 'openrouter' };
-  },
-
-  async testConnection(settings) {
-    if (settings.mode === 'openrouter') {
-      return Boolean((settings.openRouterApiKey || '').trim());
-    }
-
-    const baseUrl = (settings.n8nWebhookUrl || '').trim();
-    if (!baseUrl) return false;
-
-    try {
-      const method = (settings.n8nMethod || 'GET').toUpperCase();
-      const sessionId = StorageService.getSessionId();
-      const res = method === 'GET'
-        ? await this.fetchWithTimeout(this.buildN8nGetUrl(baseUrl, 'halo', sessionId), { method: 'GET' }, 8000)
-        : await this.fetchWithTimeout(
-            baseUrl,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ chatInput: 'halo', pertanyaan: 'halo', sessionId }),
-            },
-            8000
-          );
-      return res.ok;
-    } catch {
-      return false;
-    }
   },
 };
 
@@ -392,7 +297,7 @@ class MedScheduleApp {
     this.renderQuickTopics();
     this.renderHistory();
     this.syncSettingsForm();
-    this.checkConnectionStatus();
+    this.updateConnectionStatus();
   }
 
   cacheDom() {
@@ -407,16 +312,12 @@ class MedScheduleApp {
       statusText: document.getElementById('statusText'),
       modeBadge: document.getElementById('modeBadge'),
       themeToggleBtn: document.getElementById('themeToggleBtn'),
-      testConnBtn: document.getElementById('testConnBtn'),
       clearBtn: document.getElementById('clearBtn'),
       exportBtn: document.getElementById('exportBtn'),
       settingsBtn: document.getElementById('settingsBtn'),
       settingsDialog: document.getElementById('settingsDialog'),
       settingsForm: document.getElementById('settingsForm'),
       confirmClearDialog: document.getElementById('confirmClearDialog'),
-      modeSelect: document.getElementById('modeSelect'),
-      n8nMethodSelect: document.getElementById('n8nMethodSelect'),
-      n8nUrlInput: document.getElementById('n8nUrlInput'),
       openRouterKeyInput: document.getElementById('openRouterKeyInput'),
       openRouterModelInput: document.getElementById('openRouterModelInput'),
       toast: document.getElementById('toast'),
@@ -438,7 +339,6 @@ class MedScheduleApp {
 
     this.el.chatInput.addEventListener('input', () => this.autoResizeInput());
     this.el.themeToggleBtn.addEventListener('click', () => this.toggleTheme());
-    this.el.testConnBtn.addEventListener('click', () => this.checkConnectionStatus());
     this.el.exportBtn.addEventListener('click', () => this.exportHistory());
 
     this.el.clearBtn.addEventListener('click', () => {
@@ -585,36 +485,15 @@ class MedScheduleApp {
   setStatus(state, label) {
     this.el.statusDot.dataset.state = state;
     this.el.statusText.textContent = label;
-    const modeLabels = {
-      n8n: `n8n (${this.settings.n8nMethod || 'GET'})`,
-      openrouter: 'OpenRouter',
-      auto: `Auto (${this.settings.n8nMethod || 'GET'})`,
-    };
-    this.el.modeBadge.textContent = modeLabels[this.settings.mode] || 'n8n';
+    this.el.modeBadge.textContent = 'OpenRouter AI';
   }
 
-  async checkConnectionStatus() {
-    this.setStatus('checking', 'Memeriksa...');
-    if (this.settings.mode === 'openrouter') {
-      const hasKey = Boolean((this.settings.openRouterApiKey || '').trim());
-      this.setStatus(
-        hasKey ? 'online' : 'offline',
-        hasKey ? 'OpenRouter Siap' : 'API Key Kosong'
-      );
-      return;
-    }
-
-    const ok = await AIClient.testConnection(this.settings);
-    if (ok) {
-      this.setStatus('online', 'Terhubung ke n8n');
-    } else if (
-      this.settings.mode === 'auto' &&
-      Boolean((this.settings.openRouterApiKey || '').trim())
-    ) {
-      this.setStatus('fallback', 'n8n Offline (Fallback Siap)');
-    } else {
-      this.setStatus('offline', 'n8n Tidak Terjangkau');
-    }
+  updateConnectionStatus() {
+    const hasKey = Boolean((this.settings.openRouterApiKey || '').trim());
+    this.setStatus(
+      hasKey ? 'online' : 'offline',
+      hasKey ? 'OpenRouter Siap' : 'API Key Belum Diisi'
+    );
   }
 
   async handleSend(rawText) {
@@ -634,7 +513,7 @@ class MedScheduleApp {
     this.showTypingIndicator();
 
     try {
-      const result = await this.processAI(text);
+      const result = await AIClient.sendToOpenRouter(text, this.history, this.settings);
       this.removeTypingIndicator();
       this.appendMessage({
         role: 'assistant',
@@ -642,45 +521,21 @@ class MedScheduleApp {
         provider: result.provider,
         timestamp: Date.now(),
       });
-      this.setStatus(
-        result.provider === 'openrouter' && this.settings.mode === 'auto' ? 'fallback' : 'online',
-        result.provider === 'n8n' ? 'Terhubung ke n8n' : 'Aktif (OpenRouter)'
-      );
+      this.setStatus('online', 'OpenRouter Aktif');
     } catch (err) {
       this.removeTypingIndicator();
       this.appendMessage({
         role: 'assistant',
-        content: `**Terjadi kendala koneksi AI:**\n\n> ${err.message}\n\nSilakan periksa workflow n8n Anda atau gunakan **Mode OpenRouter** melalui tombol **Pengaturan**.`,
+        content: `**Terjadi kendala saat memproses permintaan:**\n\n> ${err.message}\n\nSilakan klik **Pengaturan** di kanan atas untuk memasukkan **OpenRouter API Key** Anda.`,
         isError: true,
         timestamp: Date.now(),
       });
-      this.setStatus('offline', 'Koneksi Bermasalah');
+      this.setStatus('offline', 'Perlu API Key');
     } finally {
       this.isProcessing = false;
       this.el.sendBtn.disabled = false;
       this.el.chatInput.focus();
     }
-  }
-
-  async processAI(text) {
-    const mode = this.settings.mode;
-
-    if (mode === 'openrouter') {
-      return AIClient.sendToOpenRouter(text, this.history, this.settings);
-    }
-
-    if (mode === 'auto') {
-      try {
-        return await AIClient.sendToN8n(text, this.sessionId, this.settings);
-      } catch (n8nError) {
-        if ((this.settings.openRouterApiKey || '').trim()) {
-          return AIClient.sendToOpenRouter(text, this.history, this.settings);
-        }
-        throw n8nError;
-      }
-    }
-
-    return AIClient.sendToN8n(text, this.sessionId, this.settings);
   }
 
   appendMessage(msg) {
@@ -692,9 +547,6 @@ class MedScheduleApp {
   }
 
   syncSettingsForm() {
-    this.el.modeSelect.value = this.settings.mode;
-    this.el.n8nMethodSelect.value = this.settings.n8nMethod || 'GET';
-    this.el.n8nUrlInput.value = this.settings.n8nWebhookUrl;
     this.el.openRouterKeyInput.value = this.settings.openRouterApiKey;
     this.el.openRouterModelInput.value = this.settings.openRouterModel;
   }
@@ -702,15 +554,12 @@ class MedScheduleApp {
   saveSettingsFromForm() {
     this.settings = {
       ...this.settings,
-      mode: this.el.modeSelect.value,
-      n8nMethod: this.el.n8nMethodSelect.value,
-      n8nWebhookUrl: this.el.n8nUrlInput.value.trim() || APP_CONFIG.defaults.n8nWebhookUrl,
       openRouterApiKey: this.el.openRouterKeyInput.value.trim(),
       openRouterModel: this.el.openRouterModelInput.value.trim() || APP_CONFIG.defaults.openRouterModel,
     };
     StorageService.saveSettings(this.settings);
-    this.checkConnectionStatus();
-    this.showToast('Pengaturan berhasil disimpan di browser.');
+    this.updateConnectionStatus();
+    this.showToast('Pengaturan OpenRouter berhasil disimpan.');
   }
 
   exportHistory() {
