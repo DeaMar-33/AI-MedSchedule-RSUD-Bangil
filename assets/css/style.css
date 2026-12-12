@@ -503,9 +503,16 @@ body {
   color: var(--med-text-muted);
 }
 
+.doctor-card__actions {
+  display: inline-flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.doctor-card__photo,
 .doctor-card__ask {
-  padding: 0.35rem 0.85rem;
-  font-size: 0.76rem;
+  padding: 0.35rem 0.78rem;
+  font-size: 0.75rem;
 }
 
 .directory-empty {
@@ -908,6 +915,39 @@ body {
 
 .modal--sm {
   width: min(400px, calc(100vw - 32px));
+}
+
+.modal--poster {
+  width: min(680px, calc(100vw - 24px));
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal--poster:not([open]) {
+  display: none;
+}
+
+.poster-modal__sub {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  color: var(--med-text-muted);
+}
+
+.poster-modal__body {
+  overflow-y: auto;
+  border: 1px solid var(--med-border);
+  border-radius: var(--med-radius-input);
+  background-color: var(--med-bg);
+  padding: 8px;
+  margin-bottom: 12px;
+}
+
+.poster-modal__body img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 8px;
 }
 
 dialog:modal {

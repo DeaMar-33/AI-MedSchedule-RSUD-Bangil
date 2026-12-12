@@ -369,6 +369,11 @@ class RSUDPortalApp {
       settingsBtn: document.getElementById('settingsBtn'),
       settingsDialog: document.getElementById('settingsDialog'),
       settingsForm: document.getElementById('settingsForm'),
+      posterDialog: document.getElementById('posterDialog'),
+      posterTitle: document.getElementById('posterTitle'),
+      posterSubtitle: document.getElementById('posterSubtitle'),
+      posterImg: document.getElementById('posterImg'),
+      posterAskBtn: document.getElementById('posterAskBtn'),
       confirmClearDialog: document.getElementById('confirmClearDialog'),
       openRouterKeyInput: document.getElementById('openRouterKeyInput'),
       openRouterModelInput: document.getElementById('openRouterModelInput'),
@@ -492,9 +497,15 @@ class RSUDPortalApp {
         </div>
         <div class="doctor-card__meta">
           <span class="doctor-card__hours">${escapeHtml(item.hours)}</span>
-          <button type="button" class="btn btn--primary doctor-card__ask">Tanya AI</button>
+          <div class="doctor-card__actions">
+            <button type="button" class="btn btn--ghost doctor-card__photo" title="Lihat foto dokter &amp; poster resmi">Foto</button>
+            <button type="button" class="btn btn--primary doctor-card__ask">Tanya AI</button>
+          </div>
         </div>
       `;
+      card.querySelector('.doctor-card__photo').addEventListener('click', () => {
+        this.openPosterPreview(item);
+      });
       card.querySelector('.doctor-card__ask').addEventListener('click', () => {
         const prompt = `Informasi jadwal praktik ${item.doctor} di ${item.clinic} RSUD Bangil?`;
         this.switchTab('assistant');
@@ -502,6 +513,19 @@ class RSUDPortalApp {
       });
       this.el.doctorGrid.appendChild(card);
     }
+  }
+
+  openPosterPreview(item) {
+    this.el.posterTitle.textContent = `${item.clinic} — ${item.doctor}`;
+    this.el.posterSubtitle.textContent = `Jadwal Praktik: ${item.hours} (Senin, RSUD Bangil)`;
+    this.el.posterImg.src = item.poster;
+    this.el.posterImg.alt = `Poster Jadwal ${item.clinic} - ${item.doctor}`;
+    this.el.posterAskBtn.onclick = () => {
+      this.el.posterDialog.close();
+      this.switchTab('assistant');
+      this.handleSend(`Informasi jadwal praktik ${item.doctor} di ${item.clinic} RSUD Bangil?`);
+    };
+    this.el.posterDialog.showModal();
   }
 
   renderQuickPrompts() {

@@ -133,6 +133,26 @@
     </section>
   </div>
 
+  <!-- Modal Preview Foto & Poster Jadwal Resmi Dokter -->
+  <dialog id="posterDialog" class="modal modal--poster" closedby="any" aria-labelledby="posterTitle">
+    <div class="modal__header">
+      <div>
+        <h1 id="posterTitle" class="modal__title">Poster Jadwal Dokter</h1>
+        <p id="posterSubtitle" class="poster-modal__sub"></p>
+      </div>
+      <button type="button" class="btn btn--ghost modal__close" onclick="this.closest('dialog').close()" aria-label="Tutup preview poster">
+        &times;
+      </button>
+    </div>
+    <div class="poster-modal__body">
+      <img id="posterImg" src="" alt="Poster Resmi Jadwal Praktik Dokter RSUD Bangil" />
+    </div>
+    <div class="modal__actions">
+      <button type="button" class="btn btn--ghost" onclick="this.closest('dialog').close()">Tutup</button>
+      <button type="button" id="posterAskBtn" class="btn btn--primary">Tanya AI Tentang Dokter Ini</button>
+    </div>
+  </dialog>
+
   <!-- Modal Pengaturan (Khusus OpenRouter) -->
   <dialog id="settingsDialog" class="modal" closedby="any" aria-labelledby="settingsTitle">
     <div class="modal__header">
