@@ -328,6 +328,10 @@ const AIClient = {
  */
 class RSUDPortalApp {
   constructor() {
+    if (!AuthService.isAdmin()) {
+      window.location.replace('login.html');
+      return;
+    }
     this.settings = StorageService.loadSettings();
     this.history = StorageService.loadHistory();
     this.sessionId = StorageService.getSessionId();
@@ -485,8 +489,7 @@ class RSUDPortalApp {
 
     this.el.logoutBtn.addEventListener('click', () => {
       AuthService.logout();
-      this.syncAuthUI();
-      this.showToast('Berhasil logout dari sesi Admin.');
+      window.location.replace('login.html');
     });
   }
 
