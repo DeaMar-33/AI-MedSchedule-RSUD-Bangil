@@ -1006,42 +1006,184 @@ dialog::backdrop {
   z-index: 50;
 }
 
-/* Responsive */
+/* Responsive: Tablet (<= 900px) */
 @media (max-width: 900px) {
   .app-shell {
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .app-header {
+    padding: 12px 16px;
+  }
+
+  .directory-toolbar__top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .search-box {
+    max-width: none;
+    flex: none;
+    width: 100%;
+  }
+
+  .doctor-grid {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+
+  .message {
+    max-width: 90%;
+  }
+}
+
+/* Responsive: Mobile (<= 640px) */
+@media (max-width: 640px) {
+  body {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .app-shell {
+    height: auto;
+    min-height: calc(100dvh - 36px);
     padding: 10px;
     gap: 10px;
   }
 
-  .app-body {
-    grid-template-columns: 1fr;
+  .top-bar__inner {
+    justify-content: center;
+    text-align: center;
+    padding: 6px 10px;
   }
 
-  .sidebar {
+  .top-bar__tagline {
+    display: none;
+  }
+
+  .app-header {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .brand__title {
+    font-size: 0.98rem;
+  }
+
+  .brand__subtitle {
+    font-size: 0.78rem;
+  }
+
+  .header-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .connection-pill {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .toolbar-buttons {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .portal-nav {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .portal-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .portal-tab {
+    text-align: center;
+    padding: 0.5rem 0.6rem;
+    font-size: 0.8rem;
+  }
+
+  .portal-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .filter-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .filter-pill {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .doctor-grid {
+    grid-template-columns: 1fr;
     overflow-y: visible;
   }
 
-  .topics-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .chat-panel {
+    min-height: 68dvh;
   }
 
-  .med-card--info {
-    display: none;
+  .quick-prompts-bar {
+    padding: 10px 12px;
+  }
+
+  .quick-prompts-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: 100%;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .quick-prompt-chip {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .chat-messages {
+    padding: 14px 12px;
   }
 
   .message {
-    max-width: 92%;
+    max-width: 94%;
+  }
+
+  .chat-composer {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .btn--send {
+    padding: 0.55rem 1rem;
+  }
+
+  .toast {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    text-align: center;
   }
 }
 
-@media (max-width: 540px) {
-  .topics-list {
-    grid-template-columns: 1fr;
-  }
-
-  .top-bar__tagline,
+/* Responsive: Small Mobile (<= 400px) */
+@media (max-width: 400px) {
   .mode-badge {
     display: none;
+  }
+
+  .brand__logo {
+    width: 40px;
+    height: 40px;
   }
 }
