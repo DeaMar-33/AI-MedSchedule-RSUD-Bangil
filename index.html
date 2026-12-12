@@ -79,7 +79,7 @@
       <div class="med-card directory-toolbar">
         <div class="directory-toolbar__top">
           <div>
-            <h2 class="med-card__title">Jadwal Praktik Dokter Poliklinik (Senin)</h2>
+            <h2 class="med-card__title">Jadwal Praktik Harian Dokter Poliklinik</h2>
             <p class="med-card__desc">Cari dokter atau pilih spesialisasi, lalu klik <strong>Tanya AI</strong> untuk detail layanan atau pengajuan perubahan shift.</p>
           </div>
           <div class="search-box">
@@ -123,7 +123,7 @@
           id="chatInput"
           class="chat-input"
           rows="1"
-          placeholder="Tanyakan jadwal dokter... (misal: jadwal dokter klinik jantung hari senin?)"
+          placeholder="Tanyakan jadwal dokter... (misal: jadwal praktik dokter klinik jantung?)"
           required
         ></textarea>
         <button type="submit" id="sendBtn" class="btn btn--send">
@@ -133,19 +133,25 @@
     </section>
   </div>
 
-  <!-- Modal Preview Foto & Poster Jadwal Resmi Dokter -->
+  <!-- Modal Preview Profil & Jadwal Dokter -->
   <dialog id="posterDialog" class="modal modal--poster" closedby="any" aria-labelledby="posterTitle">
     <div class="modal__header">
       <div>
-        <h1 id="posterTitle" class="modal__title">Poster Jadwal Dokter</h1>
+        <h1 id="posterTitle" class="modal__title">Profil Dokter</h1>
         <p id="posterSubtitle" class="poster-modal__sub"></p>
       </div>
-      <button type="button" class="btn btn--ghost modal__close" onclick="this.closest('dialog').close()" aria-label="Tutup preview poster">
+      <button type="button" class="btn btn--ghost modal__close" onclick="this.closest('dialog').close()" aria-label="Tutup preview profil">
         &times;
       </button>
     </div>
-    <div class="poster-modal__body">
-      <img id="posterImg" src="" alt="Poster Resmi Jadwal Praktik Dokter RSUD Bangil" />
+    <div class="poster-modal__body poster-modal__profile">
+      <img id="posterImg" class="poster-modal__avatar" src="" alt="Foto Profil Dokter RSUD Bangil" />
+      <div class="poster-modal__details">
+        <span id="posterClinicBadge" class="med-badge">Poliklinik</span>
+        <h2 id="posterDoctorName" class="poster-modal__name"></h2>
+        <p id="posterHours" class="poster-modal__hours"></p>
+        <p class="poster-modal__note">Jadwal praktik harian Poliklinik RSUD Bangil. Untuk konfirmasi mendadak atau informasi layanan hubungi <strong>0822-3260-4700</strong>.</p>
+      </div>
     </div>
     <div class="modal__actions">
       <button type="button" class="btn btn--ghost" onclick="this.closest('dialog').close()">Tutup</button>

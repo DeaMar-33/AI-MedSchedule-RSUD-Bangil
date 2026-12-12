@@ -373,6 +373,9 @@ class RSUDPortalApp {
       posterTitle: document.getElementById('posterTitle'),
       posterSubtitle: document.getElementById('posterSubtitle'),
       posterImg: document.getElementById('posterImg'),
+      posterClinicBadge: document.getElementById('posterClinicBadge'),
+      posterDoctorName: document.getElementById('posterDoctorName'),
+      posterHours: document.getElementById('posterHours'),
       posterAskBtn: document.getElementById('posterAskBtn'),
       confirmClearDialog: document.getElementById('confirmClearDialog'),
       openRouterKeyInput: document.getElementById('openRouterKeyInput'),
@@ -501,7 +504,7 @@ class RSUDPortalApp {
         <div class="doctor-card__meta">
           <span class="doctor-card__hours">${escapeHtml(item.hours)}</span>
           <div class="doctor-card__actions">
-            <button type="button" class="btn btn--ghost doctor-card__photo" title="Lihat poster resmi RSUD Bangil">Poster</button>
+            <button type="button" class="btn btn--ghost doctor-card__photo" title="Lihat profil &amp; jadwal dokter">Profil</button>
             <button type="button" class="btn btn--primary doctor-card__ask">Tanya AI</button>
           </div>
         </div>
@@ -519,10 +522,13 @@ class RSUDPortalApp {
   }
 
   openPosterPreview(item) {
-    this.el.posterTitle.textContent = `${item.clinic} — ${item.doctor}`;
-    this.el.posterSubtitle.textContent = `Jadwal Praktik: ${item.hours} (Senin, RSUD Bangil)`;
-    this.el.posterImg.src = item.poster;
-    this.el.posterImg.alt = `Poster Jadwal ${item.clinic} - ${item.doctor}`;
+    this.el.posterTitle.textContent = 'Detail Dokter Poliklinik';
+    this.el.posterSubtitle.textContent = 'Jadwal Praktik Harian RSUD Bangil';
+    this.el.posterImg.src = item.photo;
+    this.el.posterImg.alt = `Foto ${item.doctor}`;
+    this.el.posterClinicBadge.textContent = item.clinic;
+    this.el.posterDoctorName.textContent = item.doctor;
+    this.el.posterHours.textContent = `Jam Praktik: ${item.hours} (Setiap Hari Kerja)`;
     this.el.posterAskBtn.onclick = () => {
       this.el.posterDialog.close();
       this.switchTab('assistant');

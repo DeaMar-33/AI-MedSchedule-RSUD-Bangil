@@ -76,8 +76,8 @@ export const APP_CONFIG = {
   ],
 
   quickPrompts: [
-    'Jadwal dokter Klinik Jantung hari Senin jam berapa?',
-    'Siapa dokter Klinik Saraf yang praktik pagi?',
+    'Jadwal praktik dokter Klinik Jantung RSUD Bangil jam berapa?',
+    'Siapa saja dokter Klinik Saraf yang praktik hari ini?',
     'Jadwal Klinik Gigi Spesialis di RSUD Bangil?',
     'Bagaimana prosedur pengajuan tukar shift atau cuti dokter?',
   ],
@@ -99,7 +99,7 @@ export const APP_CONFIG = {
 
   openRouterSystemPrompt: `Anda adalah MedSchedule AI, asisten virtual Sistem Informasi & Optimasi Penjadwalan Dokter Poliklinik RSUD Bangil.
 
-DATA JADWAL PRAKTIK DOKTER POLIKLINIK RSUD BANGIL (SENIN, NOVEMBER 2026):
+DATA JADWAL PRAKTIK HARIAN DOKTER POLIKLINIK RSUD BANGIL:
 - Klinik Psikiatri: dr. Rini Nahdarina, Sp.KJ (08.00 - 13.00 WIB)
 - Klinik Urologi: dr. Hamid Hunaif Dhofi A., M.Biomed, Sp.U (09.00 - 13.00 WIB)
 - Klinik Obgyn: Dr. dr. Novida Ariani, Sp.OG, M.Kes (08.00 - 13.00 WIB)

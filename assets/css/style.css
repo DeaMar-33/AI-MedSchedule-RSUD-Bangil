@@ -964,15 +964,63 @@ body {
   border: 1px solid var(--med-border);
   border-radius: var(--med-radius-input);
   background-color: var(--med-bg);
-  padding: 8px;
+  padding: 18px;
   margin-bottom: 12px;
 }
 
-.poster-modal__body img {
-  width: 100%;
-  height: auto;
-  display: block;
-  border-radius: 8px;
+.poster-modal__profile {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.poster-modal__avatar {
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid var(--med-primary-soft);
+  background-color: var(--med-surface);
+  flex-shrink: 0;
+}
+
+.poster-modal__details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.poster-modal__name {
+  margin: 4px 0 0;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--med-text);
+}
+
+.poster-modal__hours {
+  margin: 0;
+  font-family: var(--med-mono);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--med-primary);
+}
+
+.poster-modal__note {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  color: var(--med-text-muted);
+}
+
+@media (max-width: 540px) {
+  .poster-modal__profile {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .poster-modal__details {
+    align-items: center;
+  }
 }
 
 dialog:modal {
