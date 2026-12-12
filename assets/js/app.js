@@ -1,4 +1,5 @@
 import { APP_CONFIG } from './config.js';
+import { AuthService, bindPasswordToggles } from './auth.js';
 
 const DEPRECATED_FREE_MODELS = new Set([
   'deepseek/deepseek-chat-v3-0324:free',
@@ -338,6 +339,8 @@ class RSUDPortalApp {
     this.cacheDom();
     this.applyTheme(this.theme);
     this.bindEvents();
+    bindPasswordToggles(document);
+    this.syncAuthUI();
     this.renderCategoryFilters();
     this.renderDoctorDirectory();
     this.renderQuickPrompts();
@@ -365,11 +368,21 @@ class RSUDPortalApp {
       statusText: document.getElementById('statusText'),
       modeBadge: document.getElementById('modeBadge'),
       themeToggleBtn: document.getElementById('themeToggleBtn'),
+      adminBadge: document.getElementById('adminBadge'),
+      loginBtn: document.getElementById('loginBtn'),
       clearBtn: document.getElementById('clearBtn'),
       exportBtn: document.getElementById('exportBtn'),
       settingsBtn: document.getElementById('settingsBtn'),
+      changePassBtn: document.getElementById('changePassBtn'),
+      logoutBtn: document.getElementById('logoutBtn'),
       settingsDialog: document.getElementById('settingsDialog'),
       settingsForm: document.getElementById('settingsForm'),
+      changePasswordDialog: document.getElementById('changePasswordDialog'),
+      changePasswordForm: document.getElementById('changePasswordForm'),
+      changePassError: document.getElementById('changePassError'),
+      currentPassInput: document.getElementById('currentPassInput'),
+      newPassInput: document.getElementById('newPassInput'),
+      confirmPassInput: document.getElementById('confirmPassInput'),
       posterDialog: document.getElementById('posterDialog'),
       posterTitle: document.getElementById('posterTitle'),
       posterSubtitle: document.getElementById('posterSubtitle'),
@@ -430,15 +443,62 @@ class RSUDPortalApp {
     });
 
     this.el.settingsBtn.addEventListener('click', () => {
+      if (!AuthService.isAdmin()) {
+        this.showToast('Hanya Admin yang dapat mengakses Pengaturan API Key.');
+        return;
+      }
       this.syncSettingsForm();
       this.el.settingsDialog.showModal();
     });
 
     this.el.settingsForm.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (!AuthService.isAdmin()) return;
       this.saveSettingsFromForm();
       this.el.settingsDialog.close();
     });
+
+    this.el.changePassBtn.addEventListener('click', () => {
+      if (!AuthService.isAdmin()) return;
+      this.el.changePasswordForm.reset();
+      this.el.changePassError.hidden = true;
+      this.el.changePasswordDialog.showModal();
+    });
+
+    this.el.changePasswordForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      this.el.changePassError.hidden = true;
+      const res = await AuthService.changePassword(
+        this.el.currentPassInput.value,
+        this.el.newPassInput.value,
+        this.el.confirmPassInput.value
+      );
+      if (!res.ok) {
+        this.el.changePassError.textContent = res.error;
+        this.el.changePassError.hidden = false;
+        return;
+      }
+      this.el.changePasswordForm.reset();
+      this.el.changePasswordDialog.close();
+      this.showToast('Password admin berhasil diperbarui.');
+    });
+
+    this.el.logoutBtn.addEventListener('click', () => {
+      AuthService.logout();
+      this.syncAuthUI();
+      this.showToast('Berhasil logout dari sesi Admin.');
+    });
+  }
+
+  syncAuthUI() {
+    const session = AuthService.getSession();
+    const isAdmin = Boolean(session);
+    this.el.adminBadge.hidden = !isAdmin;
+    this.el.adminBadge.textContent = isAdmin ? `Admin: ${session.username}` : 'Admin';
+    this.el.loginBtn.hidden = isAdmin;
+    this.el.settingsBtn.hidden = !isAdmin;
+    this.el.changePassBtn.hidden = !isAdmin;
+    this.el.logoutBtn.hidden = !isAdmin;
   }
 
   switchTab(tab) {
@@ -705,11 +765,16 @@ class RSUDPortalApp {
   }
 
   syncSettingsForm() {
+    if (!AuthService.isAdmin()) {
+      this.el.openRouterKeyInput.value = '';
+      return;
+    }
     this.el.openRouterKeyInput.value = this.settings.openRouterApiKey;
     this.el.openRouterModelInput.value = this.settings.openRouterModel;
   }
 
   saveSettingsFromForm() {
+    if (!AuthService.isAdmin()) return;
     this.settings = {
       ...this.settings,
       openRouterApiKey: this.el.openRouterKeyInput.value.trim(),

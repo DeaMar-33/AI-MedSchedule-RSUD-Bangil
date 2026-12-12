@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Login Admin — MedSchedule AI RSUD Bangil" />
+  <title>Login Admin — MedSchedule AI RSUD Bangil</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body class="login-page">
+  <div class="top-bar">
+    <div class="top-bar__inner">
+      <div class="top-bar__info">
+        <span>RSUD Bangil Pasuruan</span>
+        <span class="top-bar__sep" aria-hidden="true">|</span>
+        <span>Hotline Layanan: <strong>0822-3260-4700</strong></span>
+      </div>
+      <div class="top-bar__tagline">Portal Admin &amp; Layanan Jadwal Poliklinik</div>
+    </div>
+  </div>
+
+  <main class="login-shell">
+    <section class="med-card login-card" aria-labelledby="loginTitle">
+      <div class="login-card__header">
+        <div class="brand__logo login-card__logo">
+          <img src="assets/img/logo-rsud-bangil.jpg" alt="Logo RSUD Bangil" />
+        </div>
+        <div>
+          <span class="med-badge">Akses Administrator</span>
+          <h1 id="loginTitle" class="login-card__title">Login MedSchedule AI</h1>
+          <p class="login-card__subtitle">Masuk sebagai Admin untuk mengelola pengaturan OpenRouter API Key &amp; password.</p>
+        </div>
+      </div>
+
+      <div id="loginError" class="auth-alert" role="alert" hidden></div>
+
+      <form id="loginForm" class="modal__form" autocomplete="off">
+        <div class="form-field">
+          <label for="usernameInput">Username</label>
+          <input
+            id="usernameInput"
+            name="username"
+            type="text"
+            placeholder="Masukkan username admin"
+            required
+            autofocus
+          />
+        </div>
+
+        <div class="form-field">
+          <label for="passwordInput">Password</label>
+          <div class="password-field">
+            <input
+              id="passwordInput"
+              name="password"
+              type="password"
+              placeholder="Masukkan password"
+              required
+            />
+            <button
+              type="button"
+              class="password-toggle"
+              data-toggle-password="passwordInput"
+              aria-label="Tampilkan password"
+              aria-pressed="false"
+            >
+              <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                <line x1="1" y1="1" x2="23" y2="23" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn--primary login-submit">Masuk sebagai Admin</button>
+      </form>
+
+      <div class="login-card__footer">
+        <a href="index.html" class="login-guest-link">Lanjut sebagai Pasien / Tamu &rarr;</a>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { AuthService, bindPasswordToggles, APP_CONFIG } from './assets/js/auth.js';
+
+    if (localStorage.getItem(APP_CONFIG.storageKeys.theme) === 'dark') {
+      document.documentElement.dataset.theme = 'dark';
+    }
+
+    await AuthService.ensureDefaultAdmin();
+    if (AuthService.isAdmin()) {
+      window.location.replace('index.html');
+    }
+
+    bindPasswordToggles(document);
+
+    const form = document.getElementById('loginForm');
+    const errBox = document.getElementById('loginError');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errBox.hidden = true;
+      const username = document.getElementById('usernameInput').value;
+      const password = document.getElementById('passwordInput').value;
+
+      const res = await AuthService.login(username, password);
+      if (!res.ok) {
+        errBox.textContent = res.error;
+        errBox.hidden = false;
+        return;
+      }
+
+      window.location.href = 'index.html';
+    });
+  </script>
+</body>
+</html>

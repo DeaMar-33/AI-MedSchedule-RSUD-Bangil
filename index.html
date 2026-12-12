@@ -44,11 +44,21 @@
         </div>
 
         <div class="toolbar-buttons">
+          <span id="adminBadge" class="med-badge admin-badge" hidden>Admin</span>
           <button type="button" id="themeToggleBtn" class="btn btn--ghost" title="Ubah tema Terang / Gelap">
             Mode Gelap
           </button>
-          <button type="button" id="settingsBtn" class="btn btn--primary" title="Pengaturan OpenRouter AI">
+          <a id="loginBtn" href="login.html" class="btn btn--primary" title="Login Admin untuk mengelola API Key">
+            Login Admin
+          </a>
+          <button type="button" id="settingsBtn" class="btn btn--primary" title="Pengaturan OpenRouter AI (Khusus Admin)" hidden>
             Pengaturan
+          </button>
+          <button type="button" id="changePassBtn" class="btn btn--ghost" title="Ganti Password Admin" hidden>
+            Ganti Password
+          </button>
+          <button type="button" id="logoutBtn" class="btn btn--ghost btn--danger-text" title="Keluar dari sesi Admin" hidden>
+            Logout
           </button>
         </div>
       </div>
@@ -159,10 +169,10 @@
     </div>
   </dialog>
 
-  <!-- Modal Pengaturan (Khusus OpenRouter) -->
+  <!-- Modal Pengaturan (Khusus Admin) -->
   <dialog id="settingsDialog" class="modal" closedby="any" aria-labelledby="settingsTitle">
     <div class="modal__header">
-      <h1 id="settingsTitle" class="modal__title">Pengaturan OpenRouter AI</h1>
+      <h1 id="settingsTitle" class="modal__title">Pengaturan OpenRouter AI (Admin)</h1>
       <button type="button" class="btn btn--ghost modal__close" onclick="this.closest('dialog').close()" aria-label="Tutup pengaturan">
         &times;
       </button>
@@ -170,15 +180,34 @@
 
     <form id="settingsForm" class="modal__form">
       <div class="form-field">
-        <label for="openRouterKeyInput">OpenRouter API Key (Opsional jika sudah diset di Netlify Env)</label>
-        <input
-          id="openRouterKeyInput"
-          type="password"
-          placeholder="sk-or-v1-..."
-          autocomplete="off"
-          autofocus
-        />
-        <small class="form-hint">Disimpan aman hanya di <code>localStorage</code> browser Anda.</small>
+        <label for="openRouterKeyInput">OpenRouter API Key (Hanya Admin)</label>
+        <div class="password-field">
+          <input
+            id="openRouterKeyInput"
+            type="password"
+            placeholder="sk-or-v1-..."
+            autocomplete="off"
+            autofocus
+          />
+          <button
+            type="button"
+            class="password-toggle"
+            data-toggle-password="openRouterKeyInput"
+            aria-label="Tampilkan API Key"
+            aria-pressed="false"
+          >
+            <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+              <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+              <line x1="1" y1="1" x2="23" y2="23" />
+            </svg>
+          </button>
+        </div>
+        <small class="form-hint">Disimpan aman hanya di <code>localStorage</code> admin browser ini.</small>
       </div>
 
       <div class="form-field">
@@ -186,14 +215,66 @@
         <input
           id="openRouterModelInput"
           type="text"
-          placeholder="openrouter/free"
+          placeholder="google/gemma-4-26b-a4b-it:free"
         />
-        <small class="form-hint">Rekomendasi gratis: <code>openrouter/free</code> atau <code>google/gemma-4-26b-a4b-it:free</code></small>
+        <small class="form-hint">Rekomendasi gratis: <code>google/gemma-4-26b-a4b-it:free</code> atau <code>openrouter/free</code></small>
       </div>
 
       <div class="modal__actions">
         <button type="button" class="btn btn--ghost" onclick="this.closest('dialog').close()">Batal</button>
         <button type="submit" class="btn btn--primary">Simpan Pengaturan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal Ganti Password Admin -->
+  <dialog id="changePasswordDialog" class="modal modal--sm" closedby="any" aria-labelledby="changePassTitle">
+    <div class="modal__header">
+      <h1 id="changePassTitle" class="modal__title">Ganti Password Admin</h1>
+      <button type="button" class="btn btn--ghost modal__close" onclick="this.closest('dialog').close()" aria-label="Tutup ganti password">
+        &times;
+      </button>
+    </div>
+
+    <div id="changePassError" class="auth-alert" role="alert" hidden></div>
+
+    <form id="changePasswordForm" class="modal__form" autocomplete="off">
+      <div class="form-field">
+        <label for="currentPassInput">Password Lama</label>
+        <div class="password-field">
+          <input id="currentPassInput" type="password" placeholder="Masukkan password lama" required autofocus />
+          <button type="button" class="password-toggle" data-toggle-password="currentPassInput" aria-label="Tampilkan password" aria-pressed="false">
+            <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+            <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" /><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label for="newPassInput">Password Baru (min. 6 karakter)</label>
+        <div class="password-field">
+          <input id="newPassInput" type="password" placeholder="Masukkan password baru" minlength="6" required />
+          <button type="button" class="password-toggle" data-toggle-password="newPassInput" aria-label="Tampilkan password" aria-pressed="false">
+            <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+            <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" /><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label for="confirmPassInput">Konfirmasi Password Baru</label>
+        <div class="password-field">
+          <input id="confirmPassInput" type="password" placeholder="Ulangi password baru" minlength="6" required />
+          <button type="button" class="password-toggle" data-toggle-password="confirmPassInput" aria-label="Tampilkan password" aria-pressed="false">
+            <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+            <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" /><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="modal__actions">
+        <button type="button" class="btn btn--ghost" onclick="this.closest('dialog').close()">Batal</button>
+        <button type="submit" class="btn btn--primary">Simpan Password</button>
       </div>
     </form>
   </dialog>
