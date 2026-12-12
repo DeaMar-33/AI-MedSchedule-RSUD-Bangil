@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="MedSchedule AI — Sistem Informasi & Jadwal Dokter Poliklinik RSUD Bangil." />
+  <meta name="description" content="MedSchedule AI — Portal Jadwal Dokter Poliklinik RSUD Bangil & Asisten Virtual AI." />
   <title>MedSchedule AI — RSUD Bangil</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="assets/css/style.css" />
 </head>
 <body>
-  <!-- Top Utility Bar ala MediCare Medical Theme -->
+  <!-- Top Utility Bar Rumah Sakit -->
   <div class="top-bar">
     <div class="top-bar__inner">
       <div class="top-bar__info">
@@ -24,7 +24,7 @@
   </div>
 
   <div class="app-shell">
-    <!-- Header Utama -->
+    <!-- Header Portal RSUD Bangil -->
     <header class="app-header">
       <div class="brand">
         <div class="brand__logo">
@@ -32,7 +32,7 @@
         </div>
         <div class="brand__text">
           <h1 class="brand__title">MedSchedule AI <span class="brand__badge">RSUD Bangil</span></h1>
-          <p class="brand__subtitle">Asisten Virtual Jadwal Praktik Dokter Poliklinik</p>
+          <p class="brand__subtitle">Portal Jadwal Praktik Dokter Poliklinik &amp; Konsultasi AI</p>
         </div>
       </div>
 
@@ -47,67 +47,90 @@
           <button type="button" id="themeToggleBtn" class="btn btn--ghost" title="Ubah tema Terang / Gelap">
             Mode Gelap
           </button>
-          <button type="button" id="exportBtn" class="btn btn--ghost" title="Ekspor riwayat chat (.md)">
-            Ekspor
-          </button>
-          <button type="button" id="clearBtn" class="btn btn--ghost btn--danger-text" title="Hapus seluruh riwayat chat">
-            Hapus Chat
-          </button>
-          <button type="button" id="settingsBtn" class="btn btn--primary" title="Pengaturan API Key OpenRouter">
+          <button type="button" id="settingsBtn" class="btn btn--primary" title="Pengaturan OpenRouter AI">
             Pengaturan
           </button>
         </div>
       </div>
     </header>
 
-    <!-- Layout Utama -->
-    <div class="app-body">
-      <aside class="sidebar" aria-label="Menu Poliklinik RSUD Bangil">
-        <section class="med-card">
-          <div class="med-card__bar"></div>
-          <h2 class="med-card__title">Poliklinik &amp; Layanan</h2>
-          <p class="med-card__desc">Pilih poliklinik untuk menanyakan jadwal dokter atau pengajuan perubahan shift:</p>
-          <div id="quickTopicsList" class="topics-list"></div>
-        </section>
+    <!-- Navigasi Portal (Direktori Dokter vs Asisten AI) -->
+    <nav class="portal-nav" aria-label="Navigasi Portal RSUD Bangil">
+      <div class="portal-tabs" role="tablist">
+        <button type="button" id="tabDirectory" class="portal-tab is-active" role="tab" aria-selected="true" aria-controls="viewDirectory">
+          Direktori Jadwal Dokter
+        </button>
+        <button type="button" id="tabAssistant" class="portal-tab" role="tab" aria-selected="false" aria-controls="viewAssistant">
+          Tanya MedSchedule AI
+        </button>
+      </div>
+      <div class="portal-actions">
+        <button type="button" id="exportBtn" class="btn btn--ghost" title="Ekspor riwayat percakapan (.md)">
+          Ekspor Chat
+        </button>
+        <button type="button" id="clearBtn" class="btn btn--ghost btn--danger-text" title="Hapus seluruh riwayat chat">
+          Hapus Chat
+        </button>
+      </div>
+    </nav>
 
-        <section class="med-card med-card--info">
-          <h2 class="med-card__title">Informasi Layanan</h2>
-          <ul class="info-list">
-            <li><strong>Poliklinik:</strong> 27+ Layanan Spesialis &amp; Umum RSUD Bangil.</li>
-            <li><strong>Hotline:</strong> 0822-3260-4700</li>
-            <li><strong>Privasi:</strong> Stateless (riwayat &amp; API Key tersimpan hanya di <code>localStorage</code>).</li>
-          </ul>
-        </section>
-      </aside>
-
-      <main class="chat-panel">
-        <div id="chatMessages" class="chat-messages" role="log" aria-live="polite" aria-label="Percakapan MedSchedule AI">
-          <div id="emptyState" class="empty-state">
-            <div class="empty-state__icon">
-              <img src="assets/img/logo-rsud-bangil.jpg" alt="Logo RSUD Bangil" />
-            </div>
-            <h2 class="empty-state__title">Layanan Informasi Jadwal Dokter</h2>
-            <p class="empty-state__desc">
-              Tanyakan jadwal praktik dokter poliklinik <strong>RSUD Bangil</strong> (Jantung, Saraf, Anak, Obgyn, Gigi, Mata, dll.) atau prosedur perubahan shift dokter.
-            </p>
+    <!-- View 1: Direktori Jadwal Dokter Poliklinik -->
+    <section id="viewDirectory" class="portal-view" role="tabpanel" aria-labelledby="tabDirectory">
+      <div class="med-card directory-toolbar">
+        <div class="directory-toolbar__top">
+          <div>
+            <h2 class="med-card__title">Jadwal Praktik Dokter Poliklinik (Senin)</h2>
+            <p class="med-card__desc">Cari dokter atau pilih spesialisasi, lalu klik <strong>Tanya AI</strong> untuk detail layanan atau pengajuan perubahan shift.</p>
+          </div>
+          <div class="search-box">
+            <label for="doctorSearchInput" class="sr-only">Cari dokter atau poliklinik</label>
+            <input
+              id="doctorSearchInput"
+              type="search"
+              class="search-input"
+              placeholder="Cari nama dokter atau klinik (misal: Jantung, Saraf, David)..."
+            />
           </div>
         </div>
+        <div id="categoryFilterList" class="filter-pills" aria-label="Filter kategori poliklinik"></div>
+      </div>
 
-        <form id="chatForm" class="chat-composer" autocomplete="off">
-          <label for="chatInput" class="sr-only">Tulis pertanyaan jadwal dokter</label>
-          <textarea
-            id="chatInput"
-            class="chat-input"
-            rows="1"
-            placeholder="Tanyakan jadwal dokter... (misal: jadwal dokter klinik jantung hari senin?)"
-            required
-          ></textarea>
-          <button type="submit" id="sendBtn" class="btn btn--send">
-            <span>Kirim</span>
-          </button>
-        </form>
-      </main>
-    </div>
+      <div id="doctorGrid" class="doctor-grid" aria-live="polite"></div>
+    </section>
+
+    <!-- View 2: Asisten Virtual MedSchedule AI -->
+    <section id="viewAssistant" class="portal-view chat-panel" role="tabpanel" aria-labelledby="tabAssistant" hidden>
+      <div class="quick-prompts-bar">
+        <span class="quick-prompts-bar__label">Pertanyaan Cepat:</span>
+        <div id="quickPromptsList" class="quick-prompts-list"></div>
+      </div>
+
+      <div id="chatMessages" class="chat-messages" role="log" aria-live="polite" aria-label="Percakapan MedSchedule AI">
+        <div id="emptyState" class="empty-state">
+          <div class="empty-state__icon">
+            <img src="assets/img/logo-rsud-bangil.jpg" alt="Logo RSUD Bangil" />
+          </div>
+          <h2 class="empty-state__title">Konsultasi Jadwal &amp; Shift Dokter</h2>
+          <p class="empty-state__desc">
+            Tanyakan jadwal praktik dokter poliklinik <strong>RSUD Bangil</strong>, ketersediaan jam praktik, atau prosedur pengajuan perubahan shift.
+          </p>
+        </div>
+      </div>
+
+      <form id="chatForm" class="chat-composer" autocomplete="off">
+        <label for="chatInput" class="sr-only">Tulis pertanyaan jadwal dokter</label>
+        <textarea
+          id="chatInput"
+          class="chat-input"
+          rows="1"
+          placeholder="Tanyakan jadwal dokter... (misal: jadwal dokter klinik jantung hari senin?)"
+          required
+        ></textarea>
+        <button type="submit" id="sendBtn" class="btn btn--send">
+          <span>Kirim</span>
+        </button>
+      </form>
+    </section>
   </div>
 
   <!-- Modal Pengaturan (Khusus OpenRouter) -->
@@ -121,7 +144,7 @@
 
     <form id="settingsForm" class="modal__form">
       <div class="form-field">
-        <label for="openRouterKeyInput">OpenRouter API Key</label>
+        <label for="openRouterKeyInput">OpenRouter API Key (Opsional jika sudah diset di Netlify Env)</label>
         <input
           id="openRouterKeyInput"
           type="password"
@@ -137,9 +160,9 @@
         <input
           id="openRouterModelInput"
           type="text"
-          placeholder="deepseek/deepseek-chat-v3-0324:free"
+          placeholder="openrouter/free"
         />
-        <small class="form-hint">Contoh model gratis: <code>deepseek/deepseek-chat-v3-0324:free</code> atau <code>google/gemini-2.0-flash-exp:free</code></small>
+        <small class="form-hint">Rekomendasi gratis: <code>openrouter/free</code> atau <code>google/gemma-4-26b-a4b-it:free</code></small>
       </div>
 
       <div class="modal__actions">

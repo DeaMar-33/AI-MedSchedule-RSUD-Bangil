@@ -1,7 +1,7 @@
 /**
  * Netlify Serverless Function (Stateless, tanpa DB)
  * Membaca OPENROUTER_API_KEY dari Environment Variables Netlify (.env)
- * sehingga API Key tidak pernah terekspos ke browser atau repository GitHub.
+ * atau header x-openrouter-key opsional dari Pengaturan.
  */
 
 export default async (request) => {
@@ -9,10 +9,13 @@ export default async (request) => {
     return Response.json({ error: 'Method not allowed' }, { status: 405 });
   }
 
-  const apiKey = (process.env.OPENROUTER_API_KEY || '').trim();
+  const headerKey = (request.headers.get('x-openrouter-key') || '').trim();
+  const envKey = (process.env.OPENROUTER_API_KEY || '').trim();
+  const apiKey = headerKey || envKey;
+
   if (!apiKey) {
     return Response.json(
-      { error: 'OPENROUTER_API_KEY belum diatur di Environment Variables Netlify.' },
+      { error: 'OPENROUTER_API_KEY belum diatur di Environment Variables Netlify maupun Pengaturan.' },
       { status: 503 }
     );
   }
@@ -24,9 +27,12 @@ export default async (request) => {
     return Response.json({ error: 'Body JSON tidak valid.' }, { status: 400 });
   }
 
-  const model = (body?.model || process.env.OPENROUTER_MODEL || 'deepseek/deepseek-chat-v3-0324:free').trim();
-  const messages = Array.isArray(body?.messages) ? body.messages : [];
+  let model = (body?.model || process.env.OPENROUTER_MODEL || 'openrouter/free').trim();
+  if (model === 'deepseek/deepseek-chat-v3-0324:free' || model === 'google/gemini-2.0-flash-exp:free') {
+    model = 'openrouter/free';
+  }
 
+  const messages = Array.isArray(body?.messages) ? body.messages : [];
   if (messages.length === 0) {
     return Response.json({ error: 'Pesan tidak boleh kosong.' }, { status: 400 });
   }
@@ -49,7 +55,7 @@ export default async (request) => {
     if (!upstream.ok) {
       const errText = await upstream.text().catch(() => '');
       return Response.json(
-        { error: `OpenRouter API error (HTTP ${upstream.status}): ${errText.slice(0, 140)}` },
+        { error: `OpenRouter API error (HTTP ${upstream.status}): ${errText.slice(0, 160)}` },
         { status: upstream.status }
       );
     }

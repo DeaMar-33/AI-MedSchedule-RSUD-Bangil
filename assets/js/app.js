@@ -1,7 +1,12 @@
 import { APP_CONFIG } from './config.js';
 
+const DEPRECATED_FREE_MODELS = new Set([
+  'deepseek/deepseek-chat-v3-0324:free',
+  'google/gemini-2.0-flash-exp:free',
+]);
+
 /**
- * Modul State & Penyimpanan Lokal (Stateless - hanya localStorage)
+ * Modul Penyimpanan Lokal (Stateless - hanya localStorage)
  */
 const StorageService = {
   getSessionId() {
@@ -23,8 +28,12 @@ const StorageService = {
   loadSettings() {
     try {
       const raw = localStorage.getItem(APP_CONFIG.storageKeys.settings);
-      if (!raw) return { ...APP_CONFIG.defaults };
-      return { ...APP_CONFIG.defaults, ...JSON.parse(raw) };
+      const parsed = raw ? JSON.parse(raw) : {};
+      const merged = { ...APP_CONFIG.defaults, ...parsed };
+      if (!merged.openRouterModel || DEPRECATED_FREE_MODELS.has(merged.openRouterModel)) {
+        merged.openRouterModel = APP_CONFIG.defaults.openRouterModel;
+      }
+      return merged;
     } catch {
       return { ...APP_CONFIG.defaults };
     }
@@ -194,7 +203,7 @@ function renderMarkdown(markdownText) {
 }
 
 /**
- * Modul Klien AI (OpenRouter)
+ * Modul Klien AI (Netlify Function Proxy + Fallback OpenRouter Langsung)
  */
 const AIClient = {
   async fetchWithTimeout(url, options, timeoutMs) {
@@ -207,7 +216,7 @@ const AIClient = {
     }
   },
 
-  async sendToOpenRouter(pertanyaan, history, settings) {
+  async askAssistant(pertanyaan, history, settings) {
     if (!isWithinMedicalScope(pertanyaan)) {
       return {
         output:
@@ -232,39 +241,47 @@ const AIClient = {
     const model = settings.openRouterModel || APP_CONFIG.defaults.openRouterModel;
     const apiKey = (settings.openRouterApiKey || '').trim();
 
-    // Jika API Key kosong di localStorage, gunakan Netlify Function (/.netlify/functions/chat) yang membaca .env
-    if (!apiKey) {
-      let fnRes;
-      try {
-        fnRes = await this.fetchWithTimeout(
-          '/.netlify/functions/chat',
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ model, messages }),
-          },
-          settings.requestTimeoutMs
-        );
-      } catch (err) {
-        if (err?.name === 'AbortError') {
-          throw new Error(
-            `Permintaan ke server timeout setelah ${Math.round(settings.requestTimeoutMs / 1000)} detik.`
-          );
-        }
-        throw new Error('Gagal menghubungi server Netlify Function atau OpenRouter API.');
-      }
+    // 1. Coba lewat Netlify Function (/.netlify/functions/chat) agar aman dari CORS & bisa baca .env
+    const fnHeaders = { 'Content-Type': 'application/json' };
+    if (apiKey) fnHeaders['x-openrouter-key'] = apiKey;
+
+    try {
+      const fnRes = await this.fetchWithTimeout(
+        '/.netlify/functions/chat',
+        {
+          method: 'POST',
+          headers: fnHeaders,
+          body: JSON.stringify({ model, messages }),
+        },
+        settings.requestTimeoutMs
+      );
 
       if (fnRes.ok) {
         const fnData = await fnRes.json();
         const fnOutput = String(fnData?.output ?? '').trim();
         if (!fnOutput) throw new Error('Server mengembalikan respons kosong.');
-        return { output: fnOutput, provider: 'openrouter-env' };
+        return { output: fnOutput, provider: apiKey ? 'openrouter' : 'openrouter-env' };
       }
 
-      const fnErr = await fnRes.json().catch(() => ({}));
+      // Jika bukan 404 (berarti Netlify Function aktif tapi ada error API/key)
+      if (fnRes.status !== 404) {
+        const fnErr = await fnRes.json().catch(() => ({}));
+        throw new Error(fnErr?.error || `Server merespons HTTP ${fnRes.status}.`);
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') {
+        throw new Error(`Permintaan timeout setelah ${Math.round(settings.requestTimeoutMs / 1000)} detik.`);
+      }
+      // Jika error bukan 404 dari lokal, lempar pesan error yang jelas
+      if (err?.message && !err.message.includes('Failed to fetch')) {
+        throw err;
+      }
+    }
+
+    // 2. Fallback langsung ke OpenRouter (saat dijalankan di XAMPP/Live Server lokal tanpa Netlify)
+    if (!apiKey) {
       throw new Error(
-        fnErr?.error ||
-          'OpenRouter API Key belum diisi. Atur OPENROUTER_API_KEY di Environment Variables Netlify atau isi lewat menu Pengaturan.'
+        'OpenRouter API Key belum diisi. Isi OPENROUTER_API_KEY di Netlify atau lewat tombol Pengaturan.'
       );
     }
 
@@ -280,54 +297,49 @@ const AIClient = {
             'HTTP-Referer': window.location.origin,
             'X-Title': APP_CONFIG.appName,
           },
-          body: JSON.stringify({
-            model,
-            messages,
-            temperature: 0.3,
-          }),
+          body: JSON.stringify({ model, messages, temperature: 0.3 }),
         },
         settings.requestTimeoutMs
       );
     } catch (err) {
       if (err?.name === 'AbortError') {
-        throw new Error(
-          `Permintaan ke OpenRouter timeout setelah ${Math.round(settings.requestTimeoutMs / 1000)} detik.`
-        );
+        throw new Error(`Permintaan ke OpenRouter timeout setelah ${Math.round(settings.requestTimeoutMs / 1000)} detik.`);
       }
       throw new Error('Gagal terhubung ke OpenRouter API. Periksa koneksi internet Anda.');
     }
 
     if (!response.ok) {
       const errBody = await response.text().catch(() => '');
-      throw new Error(`OpenRouter API gagal (HTTP ${response.status}): ${errBody.slice(0, 140)}`);
+      throw new Error(`OpenRouter API gagal (HTTP ${response.status}): ${errBody.slice(0, 150)}`);
     }
 
     const data = await response.json();
     const output = String(data?.choices?.[0]?.message?.content ?? '').trim();
-
-    if (!output) {
-      throw new Error('OpenRouter mengembalikan respons kosong.');
-    }
+    if (!output) throw new Error('OpenRouter mengembalikan respons kosong.');
 
     return { output, provider: 'openrouter' };
   },
 };
 
 /**
- * Kontroler Utama Aplikasi MedSchedule AI RSUD Bangil
+ * Kontroler Portal RSUD Bangil (Direktori Dokter + Asisten AI)
  */
-class MedScheduleApp {
+class RSUDPortalApp {
   constructor() {
     this.settings = StorageService.loadSettings();
     this.history = StorageService.loadHistory();
     this.sessionId = StorageService.getSessionId();
     this.theme = StorageService.loadTheme();
+    this.activeCategory = 'Semua';
+    this.searchQuery = '';
     this.isProcessing = false;
 
     this.cacheDom();
     this.applyTheme(this.theme);
     this.bindEvents();
-    this.renderQuickTopics();
+    this.renderCategoryFilters();
+    this.renderDoctorDirectory();
+    this.renderQuickPrompts();
     this.renderHistory();
     this.syncSettingsForm();
     this.updateConnectionStatus();
@@ -335,12 +347,19 @@ class MedScheduleApp {
 
   cacheDom() {
     this.el = {
+      tabDirectory: document.getElementById('tabDirectory'),
+      tabAssistant: document.getElementById('tabAssistant'),
+      viewDirectory: document.getElementById('viewDirectory'),
+      viewAssistant: document.getElementById('viewAssistant'),
+      doctorSearchInput: document.getElementById('doctorSearchInput'),
+      categoryFilterList: document.getElementById('categoryFilterList'),
+      doctorGrid: document.getElementById('doctorGrid'),
+      quickPromptsList: document.getElementById('quickPromptsList'),
       chatMessages: document.getElementById('chatMessages'),
       emptyState: document.getElementById('emptyState'),
       chatForm: document.getElementById('chatForm'),
       chatInput: document.getElementById('chatInput'),
       sendBtn: document.getElementById('sendBtn'),
-      quickTopicsList: document.getElementById('quickTopicsList'),
       statusDot: document.getElementById('statusDot'),
       statusText: document.getElementById('statusText'),
       modeBadge: document.getElementById('modeBadge'),
@@ -358,6 +377,14 @@ class MedScheduleApp {
   }
 
   bindEvents() {
+    this.el.tabDirectory.addEventListener('click', () => this.switchTab('directory'));
+    this.el.tabAssistant.addEventListener('click', () => this.switchTab('assistant'));
+
+    this.el.doctorSearchInput.addEventListener('input', (e) => {
+      this.searchQuery = e.target.value;
+      this.renderDoctorDirectory();
+    });
+
     this.el.chatForm.addEventListener('submit', (e) => {
       e.preventDefault();
       this.handleSend(this.el.chatInput.value);
@@ -405,6 +432,92 @@ class MedScheduleApp {
     });
   }
 
+  switchTab(tab) {
+    const isDirectory = tab === 'directory';
+    this.el.tabDirectory.classList.toggle('is-active', isDirectory);
+    this.el.tabAssistant.classList.toggle('is-active', !isDirectory);
+    this.el.tabDirectory.setAttribute('aria-selected', String(isDirectory));
+    this.el.tabAssistant.setAttribute('aria-selected', String(!isDirectory));
+    this.el.viewDirectory.hidden = !isDirectory;
+    this.el.viewAssistant.hidden = isDirectory;
+    if (!isDirectory) {
+      this.scrollToBottom();
+      this.el.chatInput.focus();
+    }
+  }
+
+  renderCategoryFilters() {
+    this.el.categoryFilterList.innerHTML = '';
+    for (const cat of APP_CONFIG.clinicCategories) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `filter-pill${cat === this.activeCategory ? ' is-active' : ''}`;
+      btn.textContent = cat;
+      btn.addEventListener('click', () => {
+        this.activeCategory = cat;
+        this.renderCategoryFilters();
+        this.renderDoctorDirectory();
+      });
+      this.el.categoryFilterList.appendChild(btn);
+    }
+  }
+
+  renderDoctorDirectory() {
+    const q = normalizeText(this.searchQuery);
+    const filtered = APP_CONFIG.doctorsDirectory.filter((item) => {
+      const matchCategory = this.activeCategory === 'Semua' || item.category === this.activeCategory;
+      const matchSearch =
+        !q ||
+        normalizeText(item.clinic).includes(q) ||
+        normalizeText(item.doctor).includes(q);
+      return matchCategory && matchSearch;
+    });
+
+    this.el.doctorGrid.innerHTML = '';
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'med-card directory-empty';
+      empty.textContent = 'Tidak ditemukan dokter atau poliklinik yang sesuai. Coba kata kunci lain.';
+      this.el.doctorGrid.appendChild(empty);
+      return;
+    }
+
+    for (const item of filtered) {
+      const card = document.createElement('article');
+      card.className = 'med-card doctor-card';
+      card.innerHTML = `
+        <div>
+          <span class="med-badge doctor-card__clinic">${escapeHtml(item.clinic)}</span>
+          <h3 class="doctor-card__name" style="margin-top: 10px;">${escapeHtml(item.doctor)}</h3>
+        </div>
+        <div class="doctor-card__meta">
+          <span class="doctor-card__hours">${escapeHtml(item.hours)}</span>
+          <button type="button" class="btn btn--primary doctor-card__ask">Tanya AI</button>
+        </div>
+      `;
+      card.querySelector('.doctor-card__ask').addEventListener('click', () => {
+        const prompt = `Informasi jadwal praktik ${item.doctor} di ${item.clinic} RSUD Bangil?`;
+        this.switchTab('assistant');
+        this.handleSend(prompt);
+      });
+      this.el.doctorGrid.appendChild(card);
+    }
+  }
+
+  renderQuickPrompts() {
+    this.el.quickPromptsList.innerHTML = '';
+    for (const prompt of APP_CONFIG.quickPrompts) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'quick-prompt-chip';
+      btn.textContent = prompt;
+      btn.addEventListener('click', () => {
+        if (!this.isProcessing) this.handleSend(prompt);
+      });
+      this.el.quickPromptsList.appendChild(btn);
+    }
+  }
+
   applyTheme(theme) {
     this.theme = theme === 'dark' ? 'dark' : 'light';
     if (this.theme === 'dark') {
@@ -428,24 +541,6 @@ class MedScheduleApp {
     const input = this.el.chatInput;
     input.style.height = 'auto';
     input.style.height = `${Math.min(input.scrollHeight, 140)}px`;
-  }
-
-  renderQuickTopics() {
-    this.el.quickTopicsList.innerHTML = '';
-    for (const topic of APP_CONFIG.quickTopics) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'topic-chip';
-      btn.title = topic.title;
-      btn.innerHTML = `<span class="topic-badge">${escapeHtml(topic.label)}</span><span class="topic-title">${escapeHtml(topic.title)}</span>`;
-      btn.addEventListener('click', () => {
-        if (this.isProcessing) return;
-        this.el.chatInput.value = topic.prompt;
-        this.autoResizeInput();
-        this.handleSend(topic.prompt);
-      });
-      this.el.quickTopicsList.appendChild(btn);
-    }
   }
 
   renderHistory() {
@@ -538,15 +633,11 @@ class MedScheduleApp {
     this.el.chatInput.value = '';
     this.autoResizeInput();
 
-    this.appendMessage({
-      role: 'user',
-      content: text,
-      timestamp: Date.now(),
-    });
+    this.appendMessage({ role: 'user', content: text, timestamp: Date.now() });
     this.showTypingIndicator();
 
     try {
-      const result = await AIClient.sendToOpenRouter(text, this.history, this.settings);
+      const result = await AIClient.askAssistant(text, this.history, this.settings);
       this.removeTypingIndicator();
       this.appendMessage({
         role: 'assistant',
@@ -559,11 +650,11 @@ class MedScheduleApp {
       this.removeTypingIndicator();
       this.appendMessage({
         role: 'assistant',
-        content: `**Terjadi kendala saat memproses permintaan:**\n\n> ${err.message}\n\nSilakan klik **Pengaturan** di kanan atas untuk memasukkan **OpenRouter API Key** Anda.`,
+        content: `**Terjadi kendala saat memproses permintaan:**\n\n> ${err.message}\n\nPastikan **OPENROUTER_API_KEY** di Netlify Env atau menu **Pengaturan** sudah benar.`,
         isError: true,
         timestamp: Date.now(),
       });
-      this.setStatus('offline', 'Perlu API Key');
+      this.setStatus('offline', 'Koneksi Bermasalah');
     } finally {
       this.isProcessing = false;
       this.el.sendBtn.disabled = false;
@@ -636,5 +727,5 @@ class MedScheduleApp {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  new MedScheduleApp();
+  new RSUDPortalApp();
 });

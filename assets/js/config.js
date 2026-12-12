@@ -1,12 +1,11 @@
 /**
- * Konfigurasi MedSchedule AI — Sistem Informasi & Jadwal Dokter RSUD Bangil
- * Terpisah dari logic (app.js) dan tampilan (index.html / style.css).
+ * Konfigurasi & Direktori Dokter RSUD Bangil — MedSchedule AI
  * 100% stateless: seluruh pengaturan dan riwayat disimpan di localStorage browser.
  */
 
 export const APP_CONFIG = {
   appName: 'MedSchedule AI — RSUD Bangil',
-  appSubtitle: 'Asisten Virtual Jadwal Dokter Poliklinik',
+  appSubtitle: 'Portal Jadwal Dokter Poliklinik & Asisten AI',
   serviceHotline: '0822-3260-4700',
 
   storageKeys: {
@@ -19,52 +18,70 @@ export const APP_CONFIG = {
   defaults: {
     theme: 'light', // 'light' | 'dark'
     openRouterEndpoint: 'https://openrouter.ai/api/v1/chat/completions',
-    openRouterModel: 'deepseek/deepseek-chat-v3-0324:free',
+    openRouterModel: 'openrouter/free',
     openRouterApiKey: '',
     requestTimeoutMs: 25000,
   },
 
-  // Pilihan topik cepat sesuai poster Jadwal Praktik Dokter Poliklinik RSUD Bangil
-  quickTopics: [
-    {
-      id: 'jantung',
-      label: 'JANTUNG',
-      title: 'Klinik Jantung',
-      prompt: 'Jadwal praktik dokter Klinik Jantung RSUD Bangil hari Senin jam berapa?',
-    },
-    {
-      id: 'saraf',
-      label: 'SARAF',
-      title: 'Klinik Saraf',
-      prompt: 'Siapa saja dokter yang praktik di Klinik Saraf RSUD Bangil dan jam praktiknya?',
-    },
-    {
-      id: 'anak',
-      label: 'ANAK',
-      title: 'Klinik Anak',
-      prompt: 'Kapan jadwal praktik dokter Klinik Anak di RSUD Bangil?',
-    },
-    {
-      id: 'obgyn',
-      label: 'OBGYN',
-      title: 'Klinik Obgyn',
-      prompt: 'Siapa dokter spesialis di Klinik Obgyn RSUD Bangil dan jam praktiknya?',
-    },
-    {
-      id: 'gigi',
-      label: 'GIGI',
-      title: 'Klinik Gigi Spesialis',
-      prompt: 'Daftar dokter Klinik Gigi Spesialis (Konservasi, Orthodontik, Bedah Mulut, Penyakit Mulut) di RSUD Bangil?',
-    },
-    {
-      id: 'shift',
-      label: 'SHIFT',
-      title: 'Pengajuan Perubahan Jadwal',
-      prompt: 'Bagaimana prosedur pengajuan tukar shift atau perubahan jadwal praktik dokter?',
-    },
+  // Kategori filter direktori dokter RSUD Bangil
+  clinicCategories: [
+    'Semua',
+    'Penyakit Dalam & Paru',
+    'Bedah & Orthopedi',
+    'Ibu & Anak',
+    'Gigi & Mulut',
+    'Saraf & Jiwa',
+    'Mata, THT & Kulit',
+    'Umum & Penunjang',
   ],
 
-  // Kata kunci cakupan layanan MedSchedule AI RSUD Bangil (untuk mode OpenRouter standalone)
+  // Data lengkap jadwal praktik dokter poliklinik RSUD Bangil (Senin, November 2026)
+  doctorsDirectory: [
+    { clinic: 'Klinik Jantung', doctor: 'dr. David Rubiyaktho, Sp.JP (K)', hours: '08.00 - 13.00 WIB', category: 'Penyakit Dalam & Paru' },
+    { clinic: 'Klinik IPD 1', doctor: 'dr. Cicilia Diah P., Sp.PD-FINASIM', hours: '08.00 - 13.00 WIB', category: 'Penyakit Dalam & Paru' },
+    { clinic: 'Klinik IPD 1', doctor: 'dr. Tonny, Sp.PD', hours: '08.00 - 13.00 WIB', category: 'Penyakit Dalam & Paru' },
+    { clinic: 'Klinik IPD 2', doctor: 'dr. Budi Santoso, Sp.PD-FINASIM', hours: '08.00 - 13.00 WIB', category: 'Penyakit Dalam & Paru' },
+    { clinic: 'Klinik Paru', doctor: 'dr. Aisyah R. Retnowulan, Sp.P', hours: '08.00 - 13.00 WIB', category: 'Penyakit Dalam & Paru' },
+    { clinic: 'Klinik Asma', doctor: 'dr. Novita Maulidiyah, Sp.P', hours: '08.00 - 13.00 WIB', category: 'Penyakit Dalam & Paru' },
+    { clinic: 'Klinik VCT & CST', doctor: 'dr. Cameleia Diah S., Sp.PD', hours: '08.00 - 13.00 WIB', category: 'Penyakit Dalam & Paru' },
+
+    { clinic: 'Klinik Bedah', doctor: 'dr. Albert Linardy, Sp.B, FINACS', hours: '08.00 - 13.00 WIB', category: 'Bedah & Orthopedi' },
+    { clinic: 'Klinik Onkologi', doctor: 'dr. Bambang Praseno A., Sp.B.Subsp.Onk (K)', hours: '08.00 - 10.00 WIB', category: 'Bedah & Orthopedi' },
+    { clinic: 'Klinik Urologi', doctor: 'dr. Hamid Hunaif Dhofi A., M.Biomed, Sp.U', hours: '09.00 - 13.00 WIB', category: 'Bedah & Orthopedi' },
+    { clinic: 'Klinik Orthopedi 1', doctor: 'dr. Arianto Prabowo, Sp.OT', hours: '08.00 - 13.00 WIB', category: 'Bedah & Orthopedi' },
+    { clinic: 'Klinik Orthopedi 2', doctor: 'dr. Satria Wira Sakti, Sp.OT', hours: '08.00 - 13.00 WIB', category: 'Bedah & Orthopedi' },
+
+    { clinic: 'Klinik Obgyn', doctor: 'Dr. dr. Novida Ariani, Sp.OG, M.Kes', hours: '08.00 - 13.00 WIB', category: 'Ibu & Anak' },
+    { clinic: 'Klinik Anak', doctor: 'dr. Trijuni Andiharti D., Sp.A', hours: '08.00 - 12.00 WIB', category: 'Ibu & Anak' },
+
+    { clinic: 'Klinik Gigi Konservasi', doctor: 'drg. Suryadi Wijaya, Sp.KG', hours: '08.00 - 13.00 WIB', category: 'Gigi & Mulut' },
+    { clinic: 'Klinik Gigi Penyakit Mulut', doctor: 'drg. Herlambang Devianto, Sp.PM', hours: '08.00 - 13.00 WIB', category: 'Gigi & Mulut' },
+    { clinic: 'Klinik Gigi Orthodontik', doctor: 'drg. Fery Anita, Sp.ORT', hours: '08.00 - 13.00 WIB', category: 'Gigi & Mulut' },
+    { clinic: 'Klinik Gigi Bedah Mulut', doctor: 'drg. Sergio Santoso, Sp.BM', hours: '08.00 - 13.00 WIB', category: 'Gigi & Mulut' },
+
+    { clinic: 'Klinik Saraf', doctor: 'dr. Azis Abdullah, Sp.N', hours: '08.00 - 10.00 WIB', category: 'Saraf & Jiwa' },
+    { clinic: 'Klinik Saraf', doctor: 'dr. Yahya, Sp.N', hours: '09.00 - 11.00 WIB', category: 'Saraf & Jiwa' },
+    { clinic: 'Klinik Saraf', doctor: 'dr. Laksitarini Wu Mei H., Sp.N', hours: '10.00 - 13.00 WIB', category: 'Saraf & Jiwa' },
+    { clinic: 'Klinik Psikiatri', doctor: 'dr. Rini Nahdarina, Sp.KJ', hours: '08.00 - 13.00 WIB', category: 'Saraf & Jiwa' },
+    { clinic: 'Klinik Psikologi', doctor: 'Yulis Rahmawati, M.Si., M.Psi., Psikolog', hours: '08.00 - 13.00 WIB', category: 'Saraf & Jiwa' },
+
+    { clinic: 'Klinik Mata', doctor: 'dr. Tutuk Wibowo C., Sp.M', hours: '08.00 - 17.00 WIB', category: 'Mata, THT & Kulit' },
+    { clinic: 'Klinik THT-KL', doctor: 'dr. Olvi Nancy M., Sp.THT-KL', hours: '08.00 - 13.00 WIB', category: 'Mata, THT & Kulit' },
+    { clinic: 'Klinik Kulit Kelamin', doctor: 'dr. Buih Armatiwi, Sp.KK', hours: '08.00 - 13.00 WIB', category: 'Mata, THT & Kulit' },
+
+    { clinic: 'Klinik GCU & Umum', doctor: 'dr. Putri Wahyunillah', hours: '08.00 - 13.00 WIB', category: 'Umum & Penunjang' },
+    { clinic: 'Klinik Vaksin Internasional', doctor: 'dr. Putri Wahyunillah', hours: '08.00 - 13.00 WIB', category: 'Umum & Penunjang' },
+    { clinic: 'Klinik Komplementer', doctor: 'dr. Darmi Sapto Kurniawati', hours: '08.00 - 13.00 WIB', category: 'Umum & Penunjang' },
+    { clinic: 'Klinik Gizi', doctor: 'Dwi Ayu Anggraini, S.Gz, Dietisien', hours: '08.00 - 13.00 WIB', category: 'Umum & Penunjang' },
+  ],
+
+  quickPrompts: [
+    'Jadwal dokter Klinik Jantung hari Senin jam berapa?',
+    'Siapa dokter Klinik Saraf yang praktik pagi?',
+    'Jadwal Klinik Gigi Spesialis di RSUD Bangil?',
+    'Bagaimana prosedur pengajuan tukar shift atau cuti dokter?',
+  ],
+
   domainScopeTerms: [
     'rsud', 'bangil', 'dokter', 'jadwal', 'praktik', 'praktek', 'poli', 'poliklinik',
     'klinik', 'shift', 'cuti', 'alokasi', 'jam kerja', 'layanan', 'antrean', 'pendaftaran',
@@ -116,6 +133,5 @@ TUGAS & ATURAN:
 1. Gunakan data jadwal di atas untuk menjawab pertanyaan jadwal praktik dokter poliklinik RSUD Bangil dengan akurat.
 2. Jika ada pengajuan perubahan jadwal / tukar shift / cuti dokter, bantu catat detailnya (nama dokter, poliklinik, tanggal/jam, alasan) dan arahkan konfirmasi ke Bagian Pelayanan Medis / Hotline RSUD Bangil (0822-3260-4700).
 3. Gunakan Bahasa Indonesia yang profesional, sopan, ramah, dan terformat rapi (Markdown).
-4. Jika pertanyaan berada di luar cakupan RSUD Bangil / jadwal dokter, tolak dengan sopan dan arahkan kembali ke layanan RSUD Bangil.
-5. Jangan mengarang jadwal dokter untuk hari selain Senin jika tidak tercantum di data di atas; sarankan menghubungi 0822-3260-4700 untuk jadwal hari lainnya.`,
+4. Jika pertanyaan berada di luar cakupan RSUD Bangil / jadwal dokter, tolak dengan sopan dan arahkan kembali ke layanan RSUD Bangil.`,
 };
