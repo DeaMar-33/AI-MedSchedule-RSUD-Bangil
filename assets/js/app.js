@@ -3,6 +3,7 @@ import { APP_CONFIG } from './config.js';
 const DEPRECATED_FREE_MODELS = new Set([
   'deepseek/deepseek-chat-v3-0324:free',
   'google/gemini-2.0-flash-exp:free',
+  'openrouter/free',
 ]);
 
 /**

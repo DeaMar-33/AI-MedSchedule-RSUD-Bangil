@@ -18,9 +18,9 @@ export const APP_CONFIG = {
   defaults: {
     theme: 'light', // 'light' | 'dark'
     openRouterEndpoint: 'https://openrouter.ai/api/v1/chat/completions',
-    openRouterModel: 'openrouter/free',
+    openRouterModel: 'google/gemma-4-26b-a4b-it:free',
     openRouterApiKey: '',
-    requestTimeoutMs: 25000,
+    requestTimeoutMs: 28000,
   },
 
   // Kategori filter direktori dokter RSUD Bangil
