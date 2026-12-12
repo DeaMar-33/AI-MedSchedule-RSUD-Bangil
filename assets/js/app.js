@@ -208,13 +208,6 @@ const AIClient = {
   },
 
   async sendToOpenRouter(pertanyaan, history, settings) {
-    const apiKey = (settings.openRouterApiKey || '').trim();
-    if (!apiKey) {
-      throw new Error(
-        'OpenRouter API Key belum diisi. Silakan klik tombol Pengaturan dan masukkan API Key Anda.'
-      );
-    }
-
     if (!isWithinMedicalScope(pertanyaan)) {
       return {
         output:
@@ -231,6 +224,50 @@ const AIClient = {
         content: msg.content,
       }));
 
+    const messages = [
+      { role: 'system', content: APP_CONFIG.openRouterSystemPrompt },
+      ...recentMessages,
+      { role: 'user', content: pertanyaan },
+    ];
+    const model = settings.openRouterModel || APP_CONFIG.defaults.openRouterModel;
+    const apiKey = (settings.openRouterApiKey || '').trim();
+
+    // Jika API Key kosong di localStorage, gunakan Netlify Function (/.netlify/functions/chat) yang membaca .env
+    if (!apiKey) {
+      let fnRes;
+      try {
+        fnRes = await this.fetchWithTimeout(
+          '/.netlify/functions/chat',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ model, messages }),
+          },
+          settings.requestTimeoutMs
+        );
+      } catch (err) {
+        if (err?.name === 'AbortError') {
+          throw new Error(
+            `Permintaan ke server timeout setelah ${Math.round(settings.requestTimeoutMs / 1000)} detik.`
+          );
+        }
+        throw new Error('Gagal menghubungi server Netlify Function atau OpenRouter API.');
+      }
+
+      if (fnRes.ok) {
+        const fnData = await fnRes.json();
+        const fnOutput = String(fnData?.output ?? '').trim();
+        if (!fnOutput) throw new Error('Server mengembalikan respons kosong.');
+        return { output: fnOutput, provider: 'openrouter-env' };
+      }
+
+      const fnErr = await fnRes.json().catch(() => ({}));
+      throw new Error(
+        fnErr?.error ||
+          'OpenRouter API Key belum diisi. Atur OPENROUTER_API_KEY di Environment Variables Netlify atau isi lewat menu Pengaturan.'
+      );
+    }
+
     let response;
     try {
       response = await this.fetchWithTimeout(
@@ -244,12 +281,8 @@ const AIClient = {
             'X-Title': APP_CONFIG.appName,
           },
           body: JSON.stringify({
-            model: settings.openRouterModel || APP_CONFIG.defaults.openRouterModel,
-            messages: [
-              { role: 'system', content: APP_CONFIG.openRouterSystemPrompt },
-              ...recentMessages,
-              { role: 'user', content: pertanyaan },
-            ],
+            model,
+            messages,
             temperature: 0.3,
           }),
         },
@@ -491,8 +524,8 @@ class MedScheduleApp {
   updateConnectionStatus() {
     const hasKey = Boolean((this.settings.openRouterApiKey || '').trim());
     this.setStatus(
-      hasKey ? 'online' : 'offline',
-      hasKey ? 'OpenRouter Siap' : 'API Key Belum Diisi'
+      'online',
+      hasKey ? 'OpenRouter Siap' : 'Siap (Netlify Env / Pengaturan)'
     );
   }
 
