@@ -116,6 +116,47 @@
       </div>
 
       <div id="doctorGrid" class="doctor-grid" aria-live="polite"></div>
+
+      <!-- Pengajuan Perubahan Shift Dokter (Tersimpan di localStorage & Ikut Ekspor) -->
+      <section id="shiftRequestSection" class="med-card shift-section" aria-labelledby="shiftSectionTitle">
+        <div class="shift-section__header">
+          <div>
+            <h2 id="shiftSectionTitle" class="med-card__title">Pengajuan Perubahan Shift Dokter</h2>
+            <p class="med-card__desc">Catat pengajuan tukar shift atau cuti dokter. Data tersimpan di browser dan ikut diekspor ke file <code>.md</code>.</p>
+          </div>
+        </div>
+
+        <form id="shiftRequestForm" class="shift-form" autocomplete="off">
+          <div class="shift-form__grid">
+            <div class="form-field">
+              <label for="shiftDoctorInput">Nama Dokter</label>
+              <input id="shiftDoctorInput" type="text" list="shiftDoctorOptions" placeholder="Pilih atau ketik nama dokter" required />
+              <datalist id="shiftDoctorOptions"></datalist>
+            </div>
+            <div class="form-field">
+              <label for="shiftClinicInput">Poliklinik</label>
+              <input id="shiftClinicInput" type="text" placeholder="Contoh: Klinik Jantung" required />
+            </div>
+            <div class="form-field">
+              <label for="shiftOriginDate">Tanggal Asal</label>
+              <input id="shiftOriginDate" type="date" required />
+            </div>
+            <div class="form-field">
+              <label for="shiftReplacementInput">Tanggal / Jam Pengganti</label>
+              <input id="shiftReplacementInput" type="text" placeholder="Contoh: 2026-12-22, 09.00 - 13.00 WIB" required />
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="shiftReasonInput">Alasan Perubahan Shift</label>
+            <input id="shiftReasonInput" type="text" placeholder="Contoh: Dinas luar / seminar medis / cuti" maxlength="300" required />
+          </div>
+          <div class="shift-form__actions">
+            <button type="submit" class="btn btn--primary">Simpan Pengajuan Shift</button>
+          </div>
+        </form>
+
+        <div id="shiftRequestList" class="shift-list" aria-live="polite"></div>
+      </section>
     </section>
 
     <!-- View 2: Asisten Virtual MedSchedule AI -->
@@ -170,7 +211,8 @@
         <span id="posterClinicBadge" class="med-badge">Poliklinik</span>
         <h2 id="posterDoctorName" class="poster-modal__name"></h2>
         <p id="posterHours" class="poster-modal__hours"></p>
-        <p class="poster-modal__note">Jadwal praktik harian Poliklinik RSUD Bangil. Untuk konfirmasi mendadak atau informasi layanan hubungi <strong>0822-3260-4700</strong>.</p>
+        <p id="posterDays" class="poster-modal__note"></p>
+        <p class="poster-modal__note">Untuk konfirmasi mendadak atau informasi layanan hubungi <strong>0822-3260-4700</strong>.</p>
       </div>
     </div>
     <div class="modal__actions">

@@ -1,18 +1,46 @@
 # MedSchedule AI — RSUD Bangil
 
-Aplikasi web **MedSchedule AI — RSUD Bangil** adalah asisten virtual berbasis Artificial Intelligence untuk menyajikan informasi jadwal praktik dokter poliklinik RSUD Bangil secara *real-time* serta membantu pengajuan perubahan jadwal/shift dokter.
+## Penjelasan Aplikasi
 
-Aplikasi ini bersifat **statis / stateless tanpa database eksternal** (tidak menggunakan MySQL, PostgreSQL, atau SQLite). Seluruh riwayat percakapan, `sessionId`, tema, dan pengaturan endpoint disimpan secara lokal di `localStorage` browser.
+**MedSchedule AI — RSUD Bangil** adalah aplikasi web statis yang mengintegrasikan portal direktori jadwal dokter poliklinik RSUD Bangil dengan asisten virtual berbasis Kecerdasan Buatan (AI). Aplikasi ini dibuat untuk mengatasi masalah informasi jadwal praktik dokter yang sering tersebar di berbagai poster atau gambar sehingga sulit dicari secara cepat oleh pasien maupun petugas layanan.
+
+Secara teknis, aplikasi ini berjalan **100% statis tanpa koneksi database eksternal** (tanpa MySQL, PostgreSQL, atau SQLite). Data 30 dokter poliklinik bersumber dari satu konfigurasi terpusat di [`assets/js/config.js`](assets/js/config.js), sedangkan riwayat percakapan, pengaturan, akun admin, dan daftar pengajuan perubahan shift disimpan secara lokal di `localStorage` browser. Permintaan AI dikirim melalui Netlify Serverless Function ([`netlify/functions/chat.mjs`](netlify/functions/chat.mjs)) ke **OpenRouter API**, dengan mekanisme fallback langsung dari browser jika dijalankan pada server statis lokal.
+
+**Batasan Aplikasi:**
+- Jadwal berlaku setiap hari; poster jadwal hanya contoh (`assets/img/posters/`). Data jadwal dokter bersifat statis dan belum terhubung langsung dengan sistem SIMRS atau antrean resmi RSUD Bangil.
+- Autentikasi admin masih berbasis browser (`localStorage` dengan SHA-256 + *salt*) dan cocok untuk demo UAS, bukan untuk sistem produksi rumah sakit. Pemindahan sesi ke cookie `HttpOnly` dan login *server-side* penuh dicatat sebagai pengembangan lanjutan.
+
+---
+
+## Manfaat
+
+1. **Bagi Pasien & Pengunjung RSUD Bangil:** Memudahkan pencarian jadwal praktik dokter spesialis berdasarkan nama dokter, poliklinik, kategori layanan, hari praktik, serta berkonsultasi cepat melalui asisten AI berbahasa Indonesia.
+2. **Bagi Bagian Pelayanan Medis / Admin Jadwal:** Menyediakan pencatatan **Pengajuan Perubahan Shift Dokter** secara terstruktur yang dapat langsung diekspor ke format Markdown (`.md`) bersama riwayat konsultasi.
+3. **Bagi Pengembang & Pembelajaran Integrasi AI:** Menjadi referensi implementasi arsitektur *stateless AI web app* yang menerapkan *single source of truth* untuk *system prompt*, *scope guard* dua lapis (client & server), *rate limiting*, dan *model fallback* otomatis.
 
 ---
 
 ## Fitur Utama
 
-- **Desain UI Simple Flat Modern Kedokteran (Light & Dark Mode):** Antarmuka medis datar (*flat*) yang bersih bernuansa *Medical Blue & Clinical Teal*, tanpa gradasi atau bayangan berlebih, serta dilengkapi toggle **Mode Gelap / Mode Terang** yang tersimpan di `localStorage`.
-- **Integrasi Langsung Workflow n8n (`DEA MAR`):** Mendukung metode **`GET` (`?pertanyaan=...`)** sesuai parameter `{{ $json.query.pertanyaan }}` pada node `AI RSUD BANGIL`, maupun metode `POST` dan **OpenRouter API (Standalone / Auto Fallback)**.
-- **Pilihan Cepat Poliklinik RSUD Bangil:** Tombol pintas untuk Klinik **Jantung**, **Saraf**, **Anak**, **Obgyn**, **Gigi Spesialis**, dan **Pengajuan Perubahan Shift**.
-- **Indikator Status Koneksi & Uji Koneksi:** Memantau status Webhook n8n secara langsung beserta pesan error yang jelas untuk masalah CORS, HTTP 404, atau respons kosong.
-- **Tampilan Jawaban Markdown & Manajemen Riwayat:** Mendukung format Markdown aman (anti-XSS), tombol **Ekspor** ke `.md`, dan **Hapus Chat**.
+- **Direktori 30 Dokter Poliklinik RSUD Bangil:** Pencarian cepat berdasarkan nama/klinik, filter 7 kategori spesialisasi, tampilan hari praktik & masa berlaku jadwal, serta modal profil dokter dengan foto asli.
+- **Asisten Virtual MedSchedule AI (OpenRouter):** Menjawab pertanyaan jadwal praktik dokter menggunakan konteks *system prompt* yang dibangun otomatis dari `doctorsDirectory`, dilengkapi batas input 1.000 karakter dan *scope guard* medis.
+- **Pengajuan Perubahan Shift Dokter:** Form pencatatan tukar shift/cuti (nama dokter, poliklinik, tanggal asal, tanggal/jam pengganti, alasan) yang tersimpan di `localStorage`, dapat dihapus, dan ikut terekspor ke file `.md`.
+- **Setup Awal & Autentikasi Admin:** Halaman [`login.html`](login.html) mendukung pembuatan akun admin pertama di browser (*hashed* SHA-256 + *salt*) tanpa kredensial *hardcoded* di kode sumber.
+- **Mode Terang & Mode Gelap + Ekspor Markdown:** Antarmuka medis datar (*flat*) dengan toggle Light/Dark Mode serta ekspor riwayat chat & pengajuan shift ke `.md`.
+
+---
+
+## Teknologi AI
+
+Aplikasi ini menggunakan **OpenRouter Chat Completions API** melalui [`netlify/functions/chat.mjs`](netlify/functions/chat.mjs) dengan daftar model gratis cepat (`FAST_FREE_MODELS`):
+
+1. `google/gemma-4-26b-a4b-it:free` *(model default, `temperature: 0.3`, `max_tokens: 700`)*
+2. `nvidia/nemotron-3.5-lightning:free` *(fallback 1)*
+3. `openrouter/free` *(fallback 2)*
+
+**Alasan Pemilihan & Mekanisme Fallback:** Model-model pada `FAST_FREE_MODELS` dipilih karena gratis (*free tier*) dan memiliki latensi rendah sehingga aman dari batas timeout 8,5 detik pada serverless function Netlify. Jika model utama gagal, timeout, atau mengembalikan respons kosong, server otomatis mencoba model berikutnya dalam daftar hingga mendapatkan jawaban yang valid.
+
+> **Catatan Arsip Workflow n8n:** File [`workflow/medschedule-rsud-bangil-n8n.json`](workflow/medschedule-rsud-bangil-n8n.json) disimpan hanya sebagai **arsip** eksperimen workflow n8n dan **tidak** dipanggil oleh aplikasi web aktif saat ini.
 
 ---
 
@@ -20,26 +48,15 @@ Aplikasi ini bersifat **statis / stateless tanpa database eksternal** (tidak men
 
 ```mermaid
 flowchart TD
-    A["Pengguna / Frontend Web (index.html + app.js)"] -->|"GET ?pertanyaan=... (atau POST)"| B{"Mode Backend AI"}
-    B -->|"Mode n8n / Auto"| C["n8n Webhook (GET /webhook/6793764c-...)"]
-    C --> D["AI RSUD BANGIL (AI Agent)"]
-    D <-->|"Query Jadwal"| E["dea-airtable (Jadwal Dokter)"]
-    D <-->|"LLM"| F["DeepSeek Chat Model (deepseek-chat)"]
-    D --> G["Ensure Non-Empty Output"]
-    G --> H["Respond to Webhook { output }"]
-    B -->|"Mode OpenRouter / Fallback"| I["Scope Guard RSUD Bangil + OpenRouter API"]
-    I --> H
-    H --> J["Render Markdown & Simpan ke localStorage"]
+    A["Pengguna (index.html + app.js)"] -->|"Validasi <= 1000 char & Scope Guard Client"| B{"Lolos Scope?"}
+    B -->|"Tidak"| C["Pesan Penolakan Sopan (scope-guard)"]
+    B -->|"Ya"| D["POST /.netlify/functions/chat (+ Bearer Token)"]
+    D --> E["Netlify Function: Auth + Rate Limit + Validasi + Scope Guard Server"]
+    E -->|"Valid"| F["OpenRouter API (FAST_FREE_MODELS + Fallback)"]
+    D -->|"404 di Server Lokal"| G["Fallback: OpenRouter Langsung dari Browser"]
+    F --> H["Render Markdown Aman (Anti-XSS) & Simpan ke localStorage"]
+    G --> H
 ```
-
----
-
-## Perbaikan Workflow n8n (`DEA MAR (Fixed).json`)
-
-Dari pemeriksaan file [`workflow/DEA MAR.json`](workflow/DEA%20MAR.json), dilakukan perbaikan pada [`workflow/DEA MAR (Fixed).json`](workflow/DEA%20MAR%20(Fixed).json):
-1. **Model LLM:** Mengubah `"model": "deepseek-flash"` menjadi `"deepseek-chat"` agar kompatibel dengan DeepSeek API dan tidak menghasilkan output kosong.
-2. **CORS & Aktivasi:** Menambahkan `allowedOrigins: "*"` pada node `Webhook` dan mengaktifkan workflow (`active: true`).
-3. **Fallback Output Kosong:** Menambahkan node Code **`Ensure Non-Empty Output`** sebelum `Respond to Webhook` agar respons `{ "output": "..." }` tidak pernah kosong.
 
 ---
 
@@ -47,65 +64,93 @@ Dari pemeriksaan file [`workflow/DEA MAR.json`](workflow/DEA%20MAR.json), dilaku
 
 ```text
 UAS-AI-MedSchedule-RSUD-Bangil/
-├── index.html                          # Halaman utama aplikasi web
-├── README.md                           # Dokumentasi proyek
+├── index.html                                  # Halaman utama portal & asisten AI
+├── login.html                                  # Setup awal & login admin
+├── netlify.toml                                # Konfigurasi publish & Netlify Functions
+├── package.json                                # Script check & unit test (node:test)
+├── .env.example                                # Contoh variabel lingkungan
+├── README.md                                   # Dokumentasi proyek
 ├── assets/
-│   ├── css/
-│   │   └── style.css                   # Styling Clinical Bento (Light & Dark Mode)
+│   ├── css/style.css                           # Styling tema medis (Light & Dark Mode)
+│   ├── img/                                    # Logo RSUD Bangil & 30 foto dokter
 │   └── js/
-│       ├── config.js                   # Konfigurasi endpoint, poliklinik, & scope
-│       └── app.js                      # Logic chat, GET/POST n8n, Markdown, & localStorage
+│       ├── config.js                           # Sumber tunggal data dokter & buildSchedulePrompt()
+│       ├── auth.js                             # Layanan autentikasi & hashing SHA-256 + salt
+│       └── app.js                              # Kontroler direktori, shift, chat AI, & ekspor
+├── netlify/functions/
+│   └── chat.mjs                                # Serverless proxy OpenRouter (auth, whitelist, rate limit)
+├── tests/
+│   ├── app.test.mjs                            # Unit test helper client & prompt builder
+│   ├── auth.test.mjs                           # Unit test setup admin, login, & ganti password
+│   └── chat.test.mjs                           # Unit test auth, whitelist model, validasi, & rate limit
 └── workflow/
-    ├── DEA MAR.json                    # File export workflow n8n asli
-    └── DEA MAR (Fixed).json            # File export workflow n8n yang sudah diperbaiki
+    └── medschedule-rsud-bangil-n8n.json        # Arsip export workflow n8n (tidak aktif di aplikasi)
 ```
 
 ---
 
 ## Panduan Menjalankan di Server Lokal
 
-> Jalankan melalui server HTTP lokal (bukan `file://`) karena menggunakan ES Modules.
+> Jalankan melalui server HTTP lokal (bukan `file://`) karena aplikasi menggunakan ES Modules (`<script type="module">`).
 
-### 1. Menggunakan PHP Built-in Server
+### 1. Menggunakan PHP Built-in Server atau Live Server
 ```bash
 php -S localhost:8000
 ```
-Buka browser ke `http://localhost:8000`.
+Atau klik kanan `index.html` di VS Code → **Open with Live Server**.
 
-### 2. Menggunakan VS Code Live Server / XAMPP
-- **Live Server:** Klik kanan `index.html` → **Open with Live Server**.
-- **XAMPP:** Salin folder `UAS-AI-MedSchedule-RSUD-Bangil` ke `C:\xampp\htdocs\`, nyalakan Apache, lalu buka `http://localhost/UAS-AI-MedSchedule-RSUD-Bangil/`.
+### 2. Langkah Pertama Setelah Dibuka
+1. Buka `http://localhost:8000` (akan diarahkan ke `login.html`).
+2. Pada kunjungan pertama, buat akun admin lokal Anda (username min. 3 karakter, password min. 6 karakter).
+3. Jika menjalankan dengan Netlify Function, isi **Token Akses Server** sesuai `ADMIN_ACCESS_TOKEN`. Jika hanya menjalankan server statis lokal tanpa `netlify dev`, buka tombol **Pengaturan** setelah login untuk memasukkan OpenRouter API Key.
+
+### 3. Menjalankan Pengujian (Opsional)
+```bash
+npm run check
+npm test
+```
 
 ---
 
 ## Panduan Push ke GitHub & Deploy ke Netlify
 
-### 1. Push ke GitHub
-Jalankan di terminal dari dalam folder `UAS-AI-MedSchedule-RSUD-Bangil`:
+### 1. Push ke GitHub (Aman Tanpa `.env`)
+Selalu pilih file secara spesifik dan periksa `git status` sebelum commit agar `.env` tidak pernah ikut terunggah:
 ```bash
-git init
-git add .
-git commit -m "feat: MedSchedule AI RSUD Bangil (Simple Flat Medical + n8n & OpenRouter)"
-git branch -M main
-git remote add origin https://github.com/<username-anda>/UAS-AI-MedSchedule-RSUD-Bangil.git
+git status
+git add index.html login.html netlify.toml package.json README.md .env.example .gitignore assets/ netlify/ tests/ workflow/
+git status
+git commit -m "feat: lengkapi keamanan, pengajuan shift, pengujian, dan dokumentasi UAS"
 git push -u origin main
 ```
 
 ### 2. Deploy ke Netlify
-1. Login ke [Netlify](https://app.netlify.com/) → **Add new site** → **Import an existing project** → pilih **GitHub**.
-2. Pilih repository `UAS-AI-MedSchedule-RSUD-Bangil`.
-3. Biarkan **Build command** kosong, dan isi **Publish directory** dengan `.` (titik), lalu klik **Deploy site**.
-4. Setelah online di Netlify, buka tombol **Pengaturan**:
-   - Pilih mode **OpenRouter API (Standalone)** atau **Auto**, masukkan OpenRouter API Key Anda (`localStorage`), dan gunakan model gratis seperti `deepseek/deepseek-chat-v3-0324:free` atau `google/gemini-2.0-flash-exp:free`.
+1. Hubungkan repository GitHub ke [Netlify](https://app.netlify.com/) dengan **Publish directory** `.` dan tanpa build command.
+2. Pada **Site settings → Environment variables**, atur:
+   - `OPENROUTER_API_KEY`: API key OpenRouter aktif Anda.
+   - `OPENROUTER_MODEL`: `google/gemma-4-26b-a4b-it:free`
+   - `ADMIN_ACCESS_TOKEN`: **Wajib, minimal 16 karakter.** Tanpa variabel ini, endpoint `/.netlify/functions/chat` akan menolak semua request (*fail-closed*, HTTP 503).
 
 ---
 
-## Screenshot & Video Demo
+## Dokumentasi Antarmuka
 
-### Screenshot Antarmuka
-> *Placeholder: Tambahkan screenshot tampilan utama dan hasil percakapan jadwal dokter.*
+Antarmuka aplikasi terdiri atas halaman setup/login admin (`login.html`), tab **Direktori Jadwal Dokter** (pencarian, filter kategori, kartu 30 dokter, modal profil dokter, dan form **Pengajuan Perubahan Shift**), serta tab **Tanya MedSchedule AI** (pertanyaan cepat, riwayat percakapan Markdown, ekspor `.md`, dan mode gelap/terang).
 
-![Screenshot Utama](docs/screenshot-utama.png)
+---
 
-### Video Demo
-- Link Video Demo: `[Tambahkan Link Video Demo di Sini]`
+## Screenshot Aplikasi
+
+Seluruh tangkapan layar dan video demo tersimpan di folder `screenshot&demo/`:
+
+- **Login Admin (`login.html`):** `![Login Admin](screenshot&demo/register&login.png)`
+- **Tampilan Awal Direktori Dokter (`index.html`):** `![Tampilan Awal](screenshot&demo/tampilan%20awal.png)`
+- **Mode Terang & Mode Gelap:** `![Mode Terang](screenshot&demo/mode%20terang.png)` · `![Mode Gelap](screenshot&demo/mode-gelap.png)`
+- **Pengaturan API OpenRouter & Ganti Password:** `![Pengaturan API](screenshot&demo/api%20open%20router.png)` · `![Ganti Password](screenshot&demo/ganti%20password.png)`
+- **Uji Konsultasi MedSchedule AI & Scope Guard:** `![Uji Tanya AI](screenshot&demo/Tes1.png)` · `![Uji Out of Context](screenshot&demo/oot(OutOfContext).png)`
+
+---
+
+## Video Demo
+
+- **File Lokal:** [`screenshot&demo/vidiodemo.mp4`](screenshot&demo/vidiodemo.mp4)

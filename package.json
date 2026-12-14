@@ -1,0 +1,11 @@
+{
+  "name": "uas-ai-medschedule-rsud-bangil",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MedSchedule AI — Portal Jadwal Dokter Poliklinik & Asisten Virtual RSUD Bangil",
+  "scripts": {
+    "test": "node --test tests/app.test.mjs tests/chat.test.mjs tests/auth.test.mjs",
+    "check": "node --check netlify/functions/chat.mjs assets/js/app.js assets/js/auth.js assets/js/config.js"
+  }
+}

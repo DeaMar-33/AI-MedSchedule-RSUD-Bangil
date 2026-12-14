@@ -71,12 +71,78 @@ const StorageService = {
   saveTheme(theme) {
     localStorage.setItem(APP_CONFIG.storageKeys.theme, theme);
   },
+
+  loadShiftRequests() {
+    try {
+      const raw = localStorage.getItem(APP_CONFIG.storageKeys.shiftRequests);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  },
+
+  saveShiftRequests(list) {
+    localStorage.setItem(APP_CONFIG.storageKeys.shiftRequests, JSON.stringify(list));
+  },
 };
+
+const MAX_CHAT_INPUT_LENGTH = 1000;
+const MAX_HISTORY_ITEM_LENGTH = 2000;
+
+export function validateChatInput(rawText) {
+  const text = String(rawText ?? '').trim();
+  if (!text) {
+    return { ok: false, error: 'Pertanyaan tidak boleh kosong.' };
+  }
+  if (text.length > MAX_CHAT_INPUT_LENGTH) {
+    return {
+      ok: false,
+      error: `Pertanyaan terlalu panjang (${text.length} karakter). Maksimal ${MAX_CHAT_INPUT_LENGTH} karakter.`,
+    };
+  }
+  return { ok: true, text };
+}
 
 /**
  * Utilitas Normalisasi & Validasi Cakupan RSUD Bangil
  */
-function normalizeText(value) {
+const ID_MONTHS = {
+  januari: 0,
+  februari: 1,
+  maret: 2,
+  april: 3,
+  mei: 4,
+  juni: 5,
+  juli: 6,
+  agustus: 7,
+  september: 8,
+  oktober: 9,
+  november: 10,
+  desember: 11,
+};
+
+export function isScheduleExpired(berlakuSampai, now = new Date()) {
+  if (!berlakuSampai) return false;
+  const raw = String(berlakuSampai).trim();
+  if (!raw) return false;
+
+  let expiry = null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const [y, m, d] = raw.split('-').map(Number);
+    expiry = new Date(y, m - 1, d, 23, 59, 59, 999);
+  } else {
+    const match = raw.toLowerCase().match(/^(\d{1,2})\s+([a-z]+)\s+(\d{4})$/);
+    if (match && Object.hasOwn(ID_MONTHS, match[2])) {
+      expiry = new Date(Number(match[3]), ID_MONTHS[match[2]], Number(match[1]), 23, 59, 59, 999);
+    }
+  }
+
+  if (!expiry || Number.isNaN(expiry.getTime())) return false;
+  return now.getTime() > expiry.getTime();
+}
+
+export function normalizeText(value) {
   return String(value ?? '')
     .toLowerCase()
     .normalize('NFD')
@@ -86,7 +152,7 @@ function normalizeText(value) {
     .trim();
 }
 
-function isWithinMedicalScope(text) {
+export function isWithinMedicalScope(text) {
   const normalized = normalizeText(text);
   if (!normalized) return false;
 
@@ -103,7 +169,7 @@ function isWithinMedicalScope(text) {
 /**
  * Renderer Markdown Aman (Escaping HTML untuk mencegah XSS)
  */
-function escapeHtml(str) {
+export function escapeHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -123,7 +189,7 @@ function formatInlineMarkdown(escapedLine) {
     );
 }
 
-function renderMarkdown(markdownText) {
+export function renderMarkdown(markdownText) {
   const raw = String(markdownText ?? '');
   const codeBlocks = [];
 
@@ -232,20 +298,25 @@ const AIClient = {
       .slice(-6)
       .map((msg) => ({
         role: msg.role === 'user' ? 'user' : 'assistant',
-        content: msg.content,
+        content: String(msg.content ?? '').slice(0, MAX_HISTORY_ITEM_LENGTH),
       }));
 
-    const messages = [
-      { role: 'system', content: APP_CONFIG.openRouterSystemPrompt },
+    const clientMessages = [
       ...recentMessages,
       { role: 'user', content: pertanyaan },
     ];
+    const directMessages = [
+      { role: 'system', content: APP_CONFIG.openRouterSystemPrompt },
+      ...clientMessages,
+    ];
     const model = settings.openRouterModel || APP_CONFIG.defaults.openRouterModel;
     const apiKey = (settings.openRouterApiKey || '').trim();
+    const session = AuthService.getSession();
 
     // 1. Coba lewat Netlify Function (/.netlify/functions/chat) agar aman dari CORS & bisa baca .env
     const fnHeaders = { 'Content-Type': 'application/json' };
     if (apiKey) fnHeaders['x-openrouter-key'] = apiKey;
+    if (session?.token) fnHeaders.Authorization = `Bearer ${session.token}`;
 
     try {
       const fnRes = await this.fetchWithTimeout(
@@ -253,7 +324,7 @@ const AIClient = {
         {
           method: 'POST',
           headers: fnHeaders,
-          body: JSON.stringify({ model, messages }),
+          body: JSON.stringify({ model, messages: clientMessages }),
         },
         settings.requestTimeoutMs
       );
@@ -265,8 +336,8 @@ const AIClient = {
         return { output: fnOutput, provider: apiKey ? 'openrouter' : 'openrouter-env' };
       }
 
-      // Jika bukan 404 (berarti Netlify Function aktif tapi ada error API/key)
-      if (fnRes.status !== 404) {
+      // Jika bukan 404/405/501 dari server statis lokal, berarti Netlify Function aktif tapi ada error
+      if (![404, 405, 501].includes(fnRes.status)) {
         const fnErr = await fnRes.json().catch(() => ({}));
         throw new Error(fnErr?.error || `Server merespons HTTP ${fnRes.status}.`);
       }
@@ -287,39 +358,54 @@ const AIClient = {
       );
     }
 
-    let response;
-    try {
-      response = await this.fetchWithTimeout(
-        settings.openRouterEndpoint,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${apiKey}`,
-            'HTTP-Referer': window.location.origin,
-            'X-Title': APP_CONFIG.appName,
+    const directModels = [...new Set([
+      model,
+      'google/gemma-4-26b-a4b-it:free',
+      'nvidia/nemotron-3.5-lightning:free',
+    ])];
+
+    let lastDirectErr = 'Gagal terhubung ke OpenRouter API.';
+    for (const candidateModel of directModels) {
+      let response;
+      try {
+        response = await this.fetchWithTimeout(
+          settings.openRouterEndpoint,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${apiKey}`,
+              'HTTP-Referer': window.location.origin,
+              'X-Title': 'MedSchedule AI - RSUD Bangil',
+            },
+            body: JSON.stringify({ model: candidateModel, messages: directMessages, temperature: 0.3, max_tokens: 700 }),
           },
-          body: JSON.stringify({ model, messages, temperature: 0.3 }),
-        },
-        settings.requestTimeoutMs
-      );
-    } catch (err) {
-      if (err?.name === 'AbortError') {
-        throw new Error(`Permintaan ke OpenRouter timeout setelah ${Math.round(settings.requestTimeoutMs / 1000)} detik.`);
+          settings.requestTimeoutMs
+        );
+      } catch (err) {
+        if (err?.name === 'AbortError') {
+          lastDirectErr = `Permintaan ke OpenRouter timeout setelah ${Math.round(settings.requestTimeoutMs / 1000)} detik.`;
+          continue;
+        }
+        lastDirectErr = `Gagal terhubung ke OpenRouter API (${err?.message || 'network error'}).`;
+        continue;
       }
-      throw new Error('Gagal terhubung ke OpenRouter API. Periksa koneksi internet Anda.');
+
+      if (!response.ok) {
+        const errBody = await response.text().catch(() => '');
+        lastDirectErr = `OpenRouter API gagal (HTTP ${response.status}): ${errBody.slice(0, 150)}`;
+        continue;
+      }
+
+      const data = await response.json();
+      const output = String(data?.choices?.[0]?.message?.content ?? '').trim();
+      if (output) {
+        return { output, provider: 'openrouter' };
+      }
+      lastDirectErr = 'OpenRouter mengembalikan respons kosong.';
     }
 
-    if (!response.ok) {
-      const errBody = await response.text().catch(() => '');
-      throw new Error(`OpenRouter API gagal (HTTP ${response.status}): ${errBody.slice(0, 150)}`);
-    }
-
-    const data = await response.json();
-    const output = String(data?.choices?.[0]?.message?.content ?? '').trim();
-    if (!output) throw new Error('OpenRouter mengembalikan respons kosong.');
-
-    return { output, provider: 'openrouter' };
+    throw new Error(lastDirectErr);
   },
 };
 
@@ -334,6 +420,7 @@ class RSUDPortalApp {
     }
     this.settings = StorageService.loadSettings();
     this.history = StorageService.loadHistory();
+    this.shiftRequests = StorageService.loadShiftRequests();
     this.sessionId = StorageService.getSessionId();
     this.theme = StorageService.loadTheme();
     this.activeCategory = 'Semua';
@@ -347,6 +434,8 @@ class RSUDPortalApp {
     this.syncAuthUI();
     this.renderCategoryFilters();
     this.renderDoctorDirectory();
+    this.populateShiftDoctorOptions();
+    this.renderShiftRequests();
     this.renderQuickPrompts();
     this.renderHistory();
     this.syncSettingsForm();
@@ -394,7 +483,16 @@ class RSUDPortalApp {
       posterClinicBadge: document.getElementById('posterClinicBadge'),
       posterDoctorName: document.getElementById('posterDoctorName'),
       posterHours: document.getElementById('posterHours'),
+      posterDays: document.getElementById('posterDays'),
       posterAskBtn: document.getElementById('posterAskBtn'),
+      shiftRequestForm: document.getElementById('shiftRequestForm'),
+      shiftDoctorInput: document.getElementById('shiftDoctorInput'),
+      shiftDoctorOptions: document.getElementById('shiftDoctorOptions'),
+      shiftClinicInput: document.getElementById('shiftClinicInput'),
+      shiftOriginDate: document.getElementById('shiftOriginDate'),
+      shiftReplacementInput: document.getElementById('shiftReplacementInput'),
+      shiftReasonInput: document.getElementById('shiftReasonInput'),
+      shiftRequestList: document.getElementById('shiftRequestList'),
       confirmClearDialog: document.getElementById('confirmClearDialog'),
       openRouterKeyInput: document.getElementById('openRouterKeyInput'),
       openRouterModelInput: document.getElementById('openRouterModelInput'),
@@ -491,6 +589,20 @@ class RSUDPortalApp {
       AuthService.logout();
       window.location.replace('login.html');
     });
+
+    this.el.shiftDoctorInput?.addEventListener('change', (e) => {
+      const match = APP_CONFIG.doctorsDirectory.find(
+        (d) => d.doctor.toLowerCase() === e.target.value.trim().toLowerCase()
+      );
+      if (match && !this.el.shiftClinicInput.value.trim()) {
+        this.el.shiftClinicInput.value = match.clinic;
+      }
+    });
+
+    this.el.shiftRequestForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.handleShiftRequestSubmit();
+    });
   }
 
   syncAuthUI() {
@@ -555,6 +667,14 @@ class RSUDPortalApp {
     }
 
     for (const item of filtered) {
+      const expired = isScheduleExpired(item.berlaku_sampai);
+      const expiredBanner = expired
+        ? `<p class="doctor-card__expired" role="note">Jadwal periode ini sudah berakhir — hubungi hotline ${escapeHtml(APP_CONFIG.serviceHotline)} untuk jadwal terbaru.</p>`
+        : '';
+      const daysLabel = (item.days || []).length === 7
+        ? 'Setiap Hari'
+        : (item.days || []).join(', ');
+      const validLabel = item.berlaku_sampai ? ` · s.d. ${escapeHtml(item.berlaku_sampai)}` : '';
       const card = document.createElement('article');
       card.className = 'med-card doctor-card';
       card.innerHTML = `
@@ -565,8 +685,12 @@ class RSUDPortalApp {
             <h3 class="doctor-card__name">${escapeHtml(item.doctor)}</h3>
           </div>
         </div>
+        ${expiredBanner}
         <div class="doctor-card__meta">
-          <span class="doctor-card__hours">${escapeHtml(item.hours)}</span>
+          <div>
+            <span class="doctor-card__hours">${escapeHtml(item.hours)}</span>
+            <span class="doctor-card__days">${escapeHtml(daysLabel)}${validLabel}</span>
+          </div>
           <div class="doctor-card__actions">
             <button type="button" class="btn btn--ghost doctor-card__photo" title="Lihat profil &amp; jadwal dokter">Profil</button>
             <button type="button" class="btn btn--primary doctor-card__ask">Tanya AI</button>
@@ -587,12 +711,26 @@ class RSUDPortalApp {
 
   openPosterPreview(item) {
     this.el.posterTitle.textContent = 'Detail Dokter Poliklinik';
-    this.el.posterSubtitle.textContent = 'Jadwal Praktik Harian RSUD Bangil';
+    this.el.posterSubtitle.textContent = item.berlaku_sampai
+      ? `Jadwal Praktik RSUD Bangil (berlaku s.d. ${item.berlaku_sampai})`
+      : 'Jadwal Praktik Harian RSUD Bangil';
     this.el.posterImg.src = item.photo;
     this.el.posterImg.alt = `Foto ${item.doctor}`;
     this.el.posterClinicBadge.textContent = item.clinic;
     this.el.posterDoctorName.textContent = item.doctor;
-    this.el.posterHours.textContent = `Jam Praktik: ${item.hours} (Setiap Hari Kerja)`;
+    this.el.posterHours.textContent = `Jam Praktik: ${item.hours}`;
+    if (this.el.posterDays) {
+      const expired = isScheduleExpired(item.berlaku_sampai);
+      const daysLabel = (item.days || []).length === 7
+        ? 'Setiap Hari (Senin–Minggu)'
+        : (item.days || []).join(', ');
+      const validText = item.berlaku_sampai ? ` (berlaku s.d. ${item.berlaku_sampai})` : '';
+      const daysText = `Hari Praktik: ${daysLabel}${validText}`;
+      this.el.posterDays.textContent = expired
+        ? `${daysText} — Jadwal periode ini sudah berakhir, hubungi hotline ${APP_CONFIG.serviceHotline} untuk jadwal terbaru.`
+        : daysText;
+      this.el.posterDays.classList.toggle('poster-modal__expired', expired);
+    }
     this.el.posterAskBtn.onclick = () => {
       this.el.posterDialog.close();
       this.switchTab('assistant');
@@ -713,17 +851,36 @@ class RSUDPortalApp {
     this.el.modeBadge.textContent = 'OpenRouter AI';
   }
 
-  updateConnectionStatus() {
+  async updateConnectionStatus() {
+    this.setStatus('checking', 'Memeriksa...');
     const hasKey = Boolean((this.settings.openRouterApiKey || '').trim());
-    this.setStatus(
-      'online',
-      hasKey ? 'OpenRouter Siap' : 'Siap (Netlify Env / Pengaturan)'
-    );
+    try {
+      const res = await AIClient.fetchWithTimeout('/.netlify/functions/chat', { method: 'GET' }, 3000);
+      if (res.status === 405 || res.ok) {
+        this.setStatus('online', 'Netlify Function Aktif');
+        return;
+      }
+    } catch {
+      // Abaikan error jaringan lokal, cek fallback key
+    }
+
+    if (hasKey) {
+      this.setStatus('online', 'Siap (OpenRouter Langsung)');
+    } else {
+      this.setStatus('offline', 'Offline / Key Belum Diatur');
+    }
   }
 
   async handleSend(rawText) {
-    const text = String(rawText ?? '').trim();
-    if (!text || this.isProcessing) return;
+    if (this.isProcessing) return;
+    const validation = validateChatInput(rawText);
+    if (!validation.ok) {
+      if (String(rawText ?? '').trim()) {
+        this.showToast(validation.error);
+      }
+      return;
+    }
+    const text = validation.text;
 
     this.isProcessing = true;
     this.el.sendBtn.disabled = true;
@@ -788,23 +945,115 @@ class RSUDPortalApp {
     this.showToast('Pengaturan OpenRouter berhasil disimpan.');
   }
 
+  populateShiftDoctorOptions() {
+    if (!this.el.shiftDoctorOptions) return;
+    this.el.shiftDoctorOptions.innerHTML = '';
+    for (const doc of APP_CONFIG.doctorsDirectory) {
+      const opt = document.createElement('option');
+      opt.value = doc.doctor;
+      opt.label = doc.clinic;
+      this.el.shiftDoctorOptions.appendChild(opt);
+    }
+  }
+
+  handleShiftRequestSubmit() {
+    const doctor = this.el.shiftDoctorInput.value.trim();
+    const clinic = this.el.shiftClinicInput.value.trim();
+    const originDate = this.el.shiftOriginDate.value.trim();
+    const replacement = this.el.shiftReplacementInput.value.trim();
+    const reason = this.el.shiftReasonInput.value.trim();
+
+    if (!doctor || !clinic || !originDate || !replacement || !reason) {
+      this.showToast('Lengkapi seluruh kolom pengajuan perubahan shift.');
+      return;
+    }
+
+    const entry = {
+      id: `shift_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      doctor,
+      clinic,
+      originDate,
+      replacement,
+      reason,
+      createdAt: Date.now(),
+    };
+
+    this.shiftRequests.unshift(entry);
+    StorageService.saveShiftRequests(this.shiftRequests);
+    this.el.shiftRequestForm.reset();
+    this.renderShiftRequests();
+    this.showToast('Pengajuan perubahan shift berhasil disimpan.');
+  }
+
+  deleteShiftRequest(id) {
+    this.shiftRequests = this.shiftRequests.filter((item) => item.id !== id);
+    StorageService.saveShiftRequests(this.shiftRequests);
+    this.renderShiftRequests();
+    this.showToast('Pengajuan perubahan shift dihapus.');
+  }
+
+  renderShiftRequests() {
+    if (!this.el.shiftRequestList) return;
+    this.el.shiftRequestList.innerHTML = '';
+
+    if (this.shiftRequests.length === 0) {
+      const p = document.createElement('p');
+      p.className = 'shift-empty';
+      p.textContent = 'Belum ada pengajuan perubahan shift yang tersimpan.';
+      this.el.shiftRequestList.appendChild(p);
+      return;
+    }
+
+    for (const item of this.shiftRequests) {
+      const row = document.createElement('div');
+      row.className = 'shift-item';
+      row.innerHTML = `
+        <div class="shift-item__info">
+          <span class="shift-item__title">${escapeHtml(item.doctor)} — ${escapeHtml(item.clinic)}</span>
+          <span class="shift-item__meta">Tanggal asal: ${escapeHtml(item.originDate)} → Pengganti: ${escapeHtml(item.replacement)}</span>
+          <span class="shift-item__meta">Alasan: ${escapeHtml(item.reason)}</span>
+        </div>
+        <button type="button" class="btn btn--ghost btn--danger-text shift-item__delete" aria-label="Hapus pengajuan shift">Hapus</button>
+      `;
+      row.querySelector('.shift-item__delete').addEventListener('click', () => {
+        this.deleteShiftRequest(item.id);
+      });
+      this.el.shiftRequestList.appendChild(row);
+    }
+  }
+
   exportHistory() {
-    if (this.history.length === 0) {
-      this.showToast('Belum ada riwayat percakapan untuk diekspor.');
+    if (this.history.length === 0 && this.shiftRequests.length === 0) {
+      this.showToast('Belum ada riwayat percakapan atau pengajuan shift untuk diekspor.');
       return;
     }
 
     const lines = [
-      `# Riwayat Percakapan - ${APP_CONFIG.appName}`,
+      `# Riwayat Percakapan & Pengajuan Shift - ${APP_CONFIG.appName}`,
       `Session ID: ${this.sessionId}`,
       `Diekspor pada: ${new Date().toLocaleString('id-ID')}`,
       '',
-      ...this.history.map((msg) => {
+    ];
+
+    if (this.history.length > 0) {
+      lines.push('## Riwayat Percakapan AI', '');
+      for (const msg of this.history) {
         const who = msg.role === 'user' ? 'Pengguna' : 'MedSchedule AI';
         const time = new Date(msg.timestamp).toLocaleString('id-ID');
-        return `### ${who} (${time})\n${msg.content}\n`;
-      }),
-    ];
+        lines.push(`### ${who} (${time})\n${msg.content}\n`);
+      }
+    }
+
+    if (this.shiftRequests.length > 0) {
+      lines.push('## Daftar Pengajuan Perubahan Shift', '');
+      for (const req of this.shiftRequests) {
+        const created = new Date(req.createdAt).toLocaleString('id-ID');
+        lines.push(
+          `- **${req.doctor}** (${req.clinic}) | Asal: ${req.originDate} → Pengganti: ${req.replacement} | Alasan: ${req.reason} *(dicatat: ${created})*`
+        );
+      }
+      lines.push('');
+    }
 
     const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -828,6 +1077,8 @@ class RSUDPortalApp {
   }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  new RSUDPortalApp();
-});
+if (typeof document !== 'undefined') {
+  document.addEventListener('DOMContentLoaded', () => {
+    new RSUDPortalApp();
+  });
+}

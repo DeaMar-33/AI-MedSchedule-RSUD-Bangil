@@ -70,7 +70,8 @@
 
 html,
 body {
-  height: 100%;
+  min-height: 100%;
+  height: auto;
   margin: 0;
   font-family: var(--med-font);
   color: var(--med-text);
@@ -389,6 +390,11 @@ body {
   gap: 14px;
 }
 
+#viewDirectory {
+  overflow-y: visible;
+  padding-right: 0;
+}
+
 .portal-view[hidden] {
   display: none;
 }
@@ -458,9 +464,10 @@ body {
 }
 
 .doctor-grid {
-  flex: 1;
+  flex: none;
   min-height: 0;
-  overflow-y: auto;
+  max-height: none;
+  overflow-y: visible;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
   gap: 14px;
@@ -689,7 +696,8 @@ body {
   background-color: var(--med-surface);
   border: 1px solid var(--med-border);
   border-radius: var(--med-radius-card);
-  min-height: 0;
+  height: calc(100vh - 210px);
+  min-height: 460px;
   overflow: hidden;
 }
 
@@ -1437,4 +1445,97 @@ a.btn {
     width: 40px;
     height: 40px;
   }
+}
+
+
+/* ==========================================================================
+   Pengajuan Perubahan Shift Dokter
+   ========================================================================== */
+.shift-section {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.shift-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.shift-form__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.shift-form__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.shift-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.shift-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--med-border);
+  border-radius: var(--med-radius-input);
+  background: var(--med-bg);
+}
+
+.shift-item__info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.88rem;
+}
+
+.shift-item__title {
+  font-weight: 600;
+  color: var(--med-text);
+}
+
+.shift-item__meta {
+  color: var(--med-text-muted);
+  font-size: 0.82rem;
+}
+
+.shift-empty {
+  font-size: 0.86rem;
+  color: var(--med-text-muted);
+  margin: 0;
+}
+
+.doctor-card__days {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--med-text-muted);
+  margin-top: 2px;
+}
+
+.doctor-card__expired {
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--med-accent-soft);
+  color: var(--med-text);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.poster-modal__expired {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--med-accent-soft);
+  color: var(--med-text);
+  font-weight: 500;
 }

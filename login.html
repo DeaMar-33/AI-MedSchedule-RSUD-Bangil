@@ -58,6 +58,7 @@
               name="password"
               type="password"
               placeholder="Masukkan password"
+              minlength="6"
               required
             />
             <button
@@ -92,7 +93,7 @@
       document.documentElement.dataset.theme = 'dark';
     }
 
-    await AuthService.ensureDefaultAdmin();
+    AuthService.ensureDefaultAdmin();
     if (AuthService.isAdmin()) {
       window.location.replace('index.html');
     }
